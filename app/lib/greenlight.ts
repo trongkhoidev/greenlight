@@ -34,7 +34,8 @@ export function explain(error: unknown): string {
   if (/balance is not sufficient|resulting balance|insufficient/i.test(text)) {
     return "The wallet does not hold enough XLM.";
   }
-  if (/declined|rejected|denied/i.test(text)) return "The wallet declined the request.";
+  if (/user.*(declined|rejected|denied)|(declined|rejected|denied).*user/i.test(text))
+    return "The wallet declined the request.";
   if (/account not found/i.test(text)) return "This account does not exist on this network yet.";
   return text.split("\n")[0] || "Something went wrong. Try again.";
 }

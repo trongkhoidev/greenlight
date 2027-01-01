@@ -3,7 +3,10 @@ import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { after, test } from "node:test";
 import { commitment, open, publicKey, runSuite } from "../agent/core";
+import { payForWrap } from "../agent/pay";
+import { openWallet } from "../agent/wallet";
 import { createApp, type Prover } from "../agent/wrap-server";
+import { NETWORKS } from "../lib/networks";
 import { explain, fromHex, fromStroops, randomBytes, toStroops } from "../lib/greenlight";
 
 const wasm = (name: string) =>
@@ -24,6 +27,7 @@ test("amounts keep every stroop", () => {
 
 test("errors become one sentence", () => {
   assert.equal(explain(new Error("The deadline has passed.\n at x")), "The deadline has passed.");
+  assert.equal(explain(new Error("All were rejected by X.")), "All were rejected by X.");
   assert.equal(explain({ message: "User declined access" }), "The wallet declined the request.");
 });
 
@@ -84,4 +88,27 @@ test("a paid call returns the seal, one at a time", async () => {
   assert.equal((await post("good")).status, 503);
   assert.deepEqual(Buffer.from(await (await first).arrayBuffer()), seal);
   assert.equal((await post("good")).status, 200);
+});
+
+// Settles a real payment on testnet. WRAP_SECONDS imitates a slow wrap.
+test("a wrap is paid for over x402", async () => {
+  const [seller, buyer] = await Promise.all([
+    openWallet(NETWORKS.testnet),
+    openWallet(NETWORKS.testnet),
+  ]);
+  const slow: Prover = {
+    verify: async () => {},
+    wrap: async () => {
+      const seconds = Number(process.env.WRAP_SECONDS ?? 0);
+      await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+      return seal;
+    },
+  };
+  const server = createApp(seller.address, slow).listen(0);
+  after(() => server.close());
+  await new Promise((resolve) => server.once("listening", resolve));
+  const url = `http://localhost:${(server.address() as AddressInfo).port}`;
+  const paid = await payForWrap(url, Buffer.from("receipt"), buyer.secret);
+  assert.deepEqual(paid.seal, seal);
+  assert.match(paid.transaction, /^[0-9a-f]{64}$/);
 });
