@@ -1,0 +1,12 @@
+[package]
+name = "greenlight-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Acceptance suite, sealed delivery and journal layout shared by the zkVM guest, the CLI and the browser"
+
+[dependencies]
+wasmi = { version = "1", default-features = false }
+sha2 = { version = "0.10", default-features = false }
+x25519-dalek = { version = "2", default-features = false, features = ["static_secrets"] }
+chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }

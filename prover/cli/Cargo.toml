@@ -1,0 +1,18 @@
+[package]
+name = "greenlight"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[workspace]
+
+[dependencies]
+anyhow = "1"
+bincode = "1"
+clap = { version = "4", features = ["derive"] }
+getrandom = "0.3"
+greenlight-core = { path = "../../crates/core" }
+hex = { version = "0.4", features = ["serde"] }
+risc0-zkvm = { version = "=3.2.0", default-features = false, features = ["client"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
