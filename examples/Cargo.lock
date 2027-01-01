@@ -113,6 +113,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "delivery-fee-solution"
+version = "0.1.0"
+dependencies = [
+ "greenlight-abi",
+]
+
+[[package]]
 name = "digest"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"

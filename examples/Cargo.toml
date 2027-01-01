@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["abi", "payout-split/*", "sort/*", "guided/*"]
+members = ["abi", "payout-split/*", "sort/*", "delivery-fee/*", "guided/*"]
 
 [profile.release]
 opt-level = "s"
