@@ -13,7 +13,7 @@
 
 use soroban_sdk::{
     contract, contractclient, contracterror, contractevent, contractimpl, contracttype,
-    panic_with_error, token::TokenClient, Address, Bytes, BytesN, Env, String,
+    token::TokenClient, Address, Bytes, BytesN, Env, IntoVal, String, Val,
 };
 
 #[cfg(test)]
@@ -155,19 +155,18 @@ impl Greenlight {
     }
 
     /// Locks the reward and stores the suite. Returns the bounty ID.
-    pub fn post(env: Env, client: Address, terms: Terms, suite: Bytes) -> u32 {
+    pub fn post(env: Env, client: Address, terms: Terms, suite: Bytes) -> Result<u32, Error> {
         client.require_auth();
         let now = env.ledger().timestamp();
         let open_for = terms.deadline.saturating_sub(now);
-        ensure(&env, terms.reward > 0, Error::BadReward);
-        ensure(&env, (MIN_OPEN_SECONDS..=MAX_OPEN_SECONDS).contains(&open_for), Error::BadDeadline);
-        ensure(&env, (1..=MAX_SUITE).contains(&suite.len()), Error::BadSuite);
+        ensure(terms.reward > 0, Error::BadReward)?;
+        ensure((MIN_OPEN_SECONDS..=MAX_OPEN_SECONDS).contains(&open_for), Error::BadDeadline)?;
+        ensure((1..=MAX_SUITE).contains(&suite.len()), Error::BadSuite)?;
         ensure(
-            &env,
             (1..=MAX_CASES).contains(&terms.cases) && terms.fuel_per_case > 0,
             Error::BadLimits,
-        );
-        ensure(&env, (1..=MAX_TITLE).contains(&terms.title.len()), Error::BadTitle);
+        )?;
+        ensure((1..=MAX_TITLE).contains(&terms.title.len()), Error::BadTitle)?;
 
         let id: u32 = env.storage().instance().get(&Key::Count).unwrap();
         env.storage().instance().set(&Key::Count, &(id + 1));
@@ -184,32 +183,46 @@ impl Greenlight {
         };
         save(&env, &Key::Bounty(id), &bounty);
         save(&env, &Key::Suite(id), &suite);
-        token.transfer(&client, env.current_contract_address(), &reward);
+        // A token that takes a fee on transfer would leave other bounties short.
+        let contract = env.current_contract_address();
+        let before = token.balance(&contract);
+        token.transfer(&client, &contract, &reward);
+        ensure(token.balance(&contract) - before == reward, Error::BadReward)?;
         Posted { id, client, reward }.publish(&env);
-        id
+        Ok(id)
     }
 
     /// Fixes the solver's solution, then draws the seed for its test cases.
     /// Committing again replaces the earlier attempt and draws a new seed.
-    pub fn commit(env: Env, id: u32, solver: Address, commitment: BytesN<32>) -> BytesN<32> {
+    pub fn commit(
+        env: Env,
+        id: u32,
+        solver: Address,
+        commitment: BytesN<32>,
+    ) -> Result<BytesN<32>, Error> {
         solver.require_auth();
-        open_bounty(&env, id);
+        open_bounty(&env, id)?;
         let seed: BytesN<32> = env.prng().gen();
         let attempt = Attempt { commitment, seed: seed.clone() };
         save(&env, &Key::Attempt(id, solver.clone()), &attempt);
         Committed { id, solver, seed: seed.clone() }.publish(&env);
-        seed
+        Ok(seed)
     }
 
     /// Pays the solver if `seal` proves that the committed solution passes and
     /// that `delivery` is that solution, sealed to the client.
     ///
     /// Anyone may send this call: the reward only ever goes to `solver`.
-    pub fn claim(env: Env, id: u32, solver: Address, delivery: Bytes, seal: Bytes) {
-        let mut bounty = open_bounty(&env, id);
-        ensure(&env, (1..=MAX_DELIVERY).contains(&delivery.len()), Error::BadDelivery);
-        let attempt = Self::attempt(env.clone(), id, solver.clone())
-            .unwrap_or_else(|| panic_with_error!(&env, Error::NotCommitted));
+    pub fn claim(
+        env: Env,
+        id: u32,
+        solver: Address,
+        delivery: Bytes,
+        seal: Bytes,
+    ) -> Result<(), Error> {
+        let mut bounty = open_bounty(&env, id)?;
+        ensure((1..=MAX_DELIVERY).contains(&delivery.len()), Error::BadDelivery)?;
+        let attempt = Self::attempt(env.clone(), id, solver.clone()).ok_or(Error::NotCommitted)?;
 
         let journal = journal(&env, &bounty, &attempt, &delivery);
         let journal_digest = env.crypto().sha256(&journal).into();
@@ -224,25 +237,24 @@ impl Greenlight {
         save(&env, &Key::Delivery(id), &delivery);
         pay(&env, &bounty.terms, &solver);
         Paid { id, solver, reward: bounty.terms.reward }.publish(&env);
+        Ok(())
     }
 
     /// Returns an unclaimed reward to the client after the deadline. Anyone may call it.
-    pub fn refund(env: Env, id: u32) {
-        let mut bounty = Self::bounty(env.clone(), id);
-        ensure(&env, bounty.status == Status::Open, Error::NotOpen);
+    pub fn refund(env: Env, id: u32) -> Result<(), Error> {
+        let mut bounty = Self::bounty(env.clone(), id)?;
+        ensure(bounty.status == Status::Open, Error::NotOpen)?;
         let expired = env.ledger().timestamp() > bounty.terms.deadline;
-        ensure(&env, expired, Error::DeadlineNotReached);
+        ensure(expired, Error::DeadlineNotReached)?;
         bounty.status = Status::Refunded;
         save(&env, &Key::Bounty(id), &bounty);
         pay(&env, &bounty.terms, &bounty.client);
         Refunded { id }.publish(&env);
+        Ok(())
     }
 
-    pub fn bounty(env: Env, id: u32) -> Bounty {
-        env.storage()
-            .persistent()
-            .get(&Key::Bounty(id))
-            .unwrap_or_else(|| panic_with_error!(&env, Error::UnknownBounty))
+    pub fn bounty(env: Env, id: u32) -> Result<Bounty, Error> {
+        env.storage().persistent().get(&Key::Bounty(id)).ok_or(Error::UnknownBounty)
     }
 
     pub fn suite(env: Env, id: u32) -> Option<Bytes> {
@@ -272,21 +284,18 @@ impl Greenlight {
     }
 }
 
-fn ensure(env: &Env, ok: bool, error: Error) {
-    if !ok {
-        panic_with_error!(env, error);
-    }
+fn ensure(ok: bool, error: Error) -> Result<(), Error> {
+    ok.then_some(()).ok_or(error)
 }
 
-fn open_bounty(env: &Env, id: u32) -> Bounty {
-    let bounty = Greenlight::bounty(env.clone(), id);
-    ensure(env, bounty.status == Status::Open, Error::NotOpen);
-    let in_time = env.ledger().timestamp() <= bounty.terms.deadline;
-    ensure(env, in_time, Error::DeadlinePassed);
-    bounty
+fn open_bounty(env: &Env, id: u32) -> Result<Bounty, Error> {
+    let bounty = Greenlight::bounty(env.clone(), id)?;
+    ensure(bounty.status == Status::Open, Error::NotOpen)?;
+    ensure(env.ledger().timestamp() <= bounty.terms.deadline, Error::DeadlinePassed)?;
+    Ok(bounty)
 }
 
-fn save<V: soroban_sdk::IntoVal<Env, soroban_sdk::Val>>(env: &Env, key: &Key, value: &V) {
+fn save<V: IntoVal<Env, Val>>(env: &Env, key: &Key, value: &V) {
     let storage = env.storage().persistent();
     storage.set(key, value);
     storage.extend_ttl(key, ENTRY_TTL / 2, ENTRY_TTL);

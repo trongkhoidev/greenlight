@@ -32,9 +32,13 @@ pub enum SuiteError {
     SolutionTooLarge,
     BadCaseCount,
     /// The solution trapped, ran out of fuel or returned an invalid range.
-    Crashed { case: u32 },
+    Crashed {
+        case: u32,
+    },
     /// The suite rejected the output.
-    Rejected { case: u32 },
+    Rejected {
+        case: u32,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -60,9 +64,7 @@ impl Sandbox {
         let mut store = Store::new(&engine, limits);
         store.limiter(|limits| limits);
         store.set_fuel(fuel).ok()?;
-        let instance = Linker::new(&engine)
-            .instantiate_and_start(&mut store, &module)
-            .ok()?;
+        let instance = Linker::new(&engine).instantiate_and_start(&mut store, &module).ok()?;
         let memory = instance.get_memory(&store, "memory")?;
         let address: TypedFunc<(), i32> = instance.get_typed_func(&store, "buffer").ok()?;
         let buffer = address.call(&mut store, ()).ok()? as u32 as usize;
@@ -130,9 +132,8 @@ pub fn run_suite(
 
         let crashed = Crashed { case };
         solution.write(&[&input]).ok_or(crashed)?;
-        let (packed, fuel) = solution
-            .call(&solve, input.len() as i32, fuel_per_case)
-            .ok_or(crashed)?;
+        let (packed, fuel) =
+            solution.call(&solve, input.len() as i32, fuel_per_case).ok_or(crashed)?;
         let output = solution.read(packed).ok_or(crashed)?;
         max_fuel = max_fuel.max(fuel);
 

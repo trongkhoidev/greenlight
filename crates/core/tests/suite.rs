@@ -43,7 +43,10 @@ fn malformed_modules_and_counts_are_reported() {
     assert_eq!(run_suite(b"nope", SORT_OK, &[0; 32], 1, FUEL), Err(SuiteError::BadSuite));
     assert_eq!(run_suite(SORT, b"nope", &[0; 32], 1, FUEL), Err(SuiteError::BadSolution));
     assert_eq!(run_suite(SORT, SORT_OK, &[0; 32], 0, FUEL), Err(SuiteError::BadCaseCount));
-    assert_eq!(run_suite(SORT, SORT_OK, &[0; 32], MAX_CASES + 1, FUEL), Err(SuiteError::BadCaseCount));
+    assert_eq!(
+        run_suite(SORT, SORT_OK, &[0; 32], MAX_CASES + 1, FUEL),
+        Err(SuiteError::BadCaseCount)
+    );
 }
 
 #[test]

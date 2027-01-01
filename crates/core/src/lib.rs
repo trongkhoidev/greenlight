@@ -45,13 +45,9 @@ impl Journal {
 
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut out = Vec::with_capacity(Self::LEN);
-        for hash in [
-            &self.spec_hash,
-            &self.commitment,
-            &self.seed,
-            &self.client_key,
-            &self.delivery_hash,
-        ] {
+        for hash in
+            [&self.spec_hash, &self.commitment, &self.seed, &self.client_key, &self.delivery_hash]
+        {
             out.extend_from_slice(hash);
         }
         out.extend_from_slice(&self.cases.to_be_bytes());
@@ -81,13 +77,8 @@ pub struct Outcome {
 /// Runs the suite, then seals the same bytes that passed it to the client.
 pub fn execute(job: &Job) -> Result<Outcome, SuiteError> {
     let report = run_suite(job.spec, job.solution, &job.seed, job.cases, job.fuel_per_case)?;
-    let delivery = seal(
-        &job.client_key,
-        &job.ephemeral_secret,
-        &job.salt,
-        job.solution,
-    )
-    .ok_or(SuiteError::SolutionTooLarge)?;
+    let delivery = seal(&job.client_key, &job.ephemeral_secret, &job.salt, job.solution)
+        .ok_or(SuiteError::SolutionTooLarge)?;
     Ok(Outcome {
         journal: Journal {
             spec_hash: sha256(&[job.spec]),

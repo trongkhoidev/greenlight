@@ -1,0 +1,21 @@
+name: Install the prover
+description: RISC Zero's prover and Groth16 component, plus the greenlight CLI on PATH
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v4
+      with:
+        path: |
+          ~/.risc0
+          prover/cli/target/release/greenlight
+        key: prover-${{ runner.os }}-${{ hashFiles('prover/**', 'crates/core/**', '.github/actions/prover/**') }}
+    - shell: bash
+      run: |
+        if [ ! -x ~/.risc0/bin/rzup ]; then
+          curl -fsSL https://risczero.com/install | bash
+          ~/.risc0/bin/rzup install r0vm 3.2.0
+          ~/.risc0/bin/rzup install risc0-groth16
+        fi
+        [ -x prover/cli/target/release/greenlight ] || cargo build --release --manifest-path prover/cli/Cargo.toml
+        echo "$HOME/.risc0/bin" >> "$GITHUB_PATH"
+        echo "$PWD/prover/cli/target/release" >> "$GITHUB_PATH"

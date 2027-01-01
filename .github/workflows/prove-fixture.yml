@@ -1,0 +1,23 @@
+name: prove-fixture
+
+# Proves fixtures/job.json on a free x86 runner. The result is the real proof
+# that the contract tests check against the real verifier.
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/prover
+      - run: greenlight estimate fixtures/job.json
+      - run: greenlight prove fixtures/job.json --out fixtures
+      - run: greenlight wrap fixtures/receipt.bin fixtures/seal.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture
+          path: fixtures

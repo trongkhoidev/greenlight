@@ -6,7 +6,11 @@ use risc0_zkvm::{
     compute_image_id, default_executor, default_prover, ExecutorEnv, ProverOpts, Receipt,
 };
 use serde::{Deserialize, Serialize};
-use std::{fs, path::{Path, PathBuf}, time::Instant};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    time::Instant,
+};
 
 /// Built by `.github/workflows/guest.yml`; the contract pins its image ID.
 const GUEST: &[u8] = include_bytes!("../../greenlight-guest.bin");
@@ -129,7 +133,9 @@ fn main() -> Result<()> {
                     .map_err(|e| anyhow!("the solution does not pass: {e:?}"))?;
                 max_fuel = max_fuel.max(report.max_fuel);
             }
-            println!("passed {seeds} seeds x {cases} cases, at most {max_fuel} of {fuel} fuel per case");
+            println!(
+                "passed {seeds} seeds x {cases} cases, at most {max_fuel} of {fuel} fuel per case"
+            );
         }
         Command::Estimate { job } => {
             let job = prepare(&job)?;

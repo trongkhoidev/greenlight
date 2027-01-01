@@ -17,7 +17,12 @@ fn cipher(shared: &[u8; 32], ephemeral: &Hash, client: &Hash) -> ChaCha20Poly130
     ChaCha20Poly1305::new(&key.into())
 }
 
-pub fn seal(client: &Hash, ephemeral_secret: &Hash, salt: &Hash, solution: &[u8]) -> Option<Vec<u8>> {
+pub fn seal(
+    client: &Hash,
+    ephemeral_secret: &Hash,
+    salt: &Hash,
+    solution: &[u8],
+) -> Option<Vec<u8>> {
     if solution.len() > MAX_SOLUTION {
         return None;
     }
