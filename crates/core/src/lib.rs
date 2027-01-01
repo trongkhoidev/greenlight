@@ -7,7 +7,7 @@ mod sealed;
 mod suite;
 
 pub use sealed::{open, public_key, seal, MAX_SOLUTION};
-pub use suite::{run_suite, SuiteError, SuiteReport, MAX_CASES};
+pub use suite::{run_suite, SuiteError, SuiteReport, MAX_CASES, MAX_FUEL};
 
 use alloc::vec::Vec;
 use sha2::{Digest, Sha256};

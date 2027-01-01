@@ -29,7 +29,7 @@ function validate(form: Form): Partial<Form> {
   const whole = (text: string, max: number) => /^\d+$/.test(text) && Number(text) >= 1 && Number(text) <= max;
   if (!whole(form.days, 90)) errors.days = "Enter 1 to 90 days";
   if (!whole(form.cases, 256)) errors.cases = "Enter 1 to 256 cases";
-  if (!whole(form.fuel, 1e12)) errors.fuel = "Enter a whole number above zero";
+  if (!whole(form.fuel, 1e7)) errors.fuel = "Enter 1 to 10000000";
   return errors;
 }
 

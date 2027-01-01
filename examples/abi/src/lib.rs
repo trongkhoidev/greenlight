@@ -13,10 +13,14 @@ struct Aligned([u8; CAPACITY]);
 static mut BUFFER: Aligned = Aligned([0; CAPACITY]);
 static mut OUTPUT: Aligned = Aligned([0; CAPACITY]);
 
-/// Where the host writes arguments.
+/// Where the host writes arguments, and how much fits there.
 #[no_mangle]
-pub extern "C" fn buffer() -> i32 {
-    addr_of_mut!(BUFFER) as i32
+pub extern "C" fn buffer() -> i64 {
+    pack(addr_of_mut!(BUFFER) as usize, CAPACITY)
+}
+
+fn pack(address: usize, len: usize) -> i64 {
+    ((address as u64) << 32 | len as u64) as i64
 }
 
 /// The argument bytes and a separate output area.
@@ -32,7 +36,7 @@ pub fn io(len: usize) -> (&'static [u8], &'static mut [u8]) {
 
 /// Packs the first `len` bytes of `output` as a return value.
 pub fn ret(output: &[u8], len: usize) -> i64 {
-    ((output.as_ptr() as usize as u64) << 32 | len as u64) as i64
+    pack(output.as_ptr() as usize, len)
 }
 
 pub fn u32_at(bytes: &[u8], index: usize) -> u32 {

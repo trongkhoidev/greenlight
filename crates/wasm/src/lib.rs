@@ -11,7 +11,7 @@ fn explain(error: SuiteError) -> JsError {
         SuiteError::BadSuite => "The suite is not a valid Greenlight suite".into(),
         SuiteError::BadSolution => "The solution is not a valid Greenlight module".into(),
         SuiteError::SolutionTooLarge => "The solution is larger than 16 KiB".into(),
-        SuiteError::BadCaseCount => "The number of cases is out of range".into(),
+        SuiteError::BadLimits => "The number of cases or the fuel limit is out of range".into(),
         SuiteError::Crashed { case } => format!("Case {} crashed or ran out of fuel", case + 1),
         SuiteError::Rejected { case } => format!("Case {} gave a wrong answer", case + 1),
     })

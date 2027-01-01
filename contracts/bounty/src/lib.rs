@@ -30,6 +30,8 @@ pub const MAX_SUITE: u32 = 32 * 1024;
 /// 16 KiB of code plus 80 bytes of sealing overhead.
 pub const MAX_DELIVERY: u32 = 16 * 1024 + 80;
 pub const MAX_CASES: u32 = 256;
+/// More than this per case is not practical to prove.
+pub const MAX_FUEL: u64 = 10_000_000;
 /// Leaves time to prove, and keeps the stored entries alive until the deadline.
 pub const MIN_OPEN_SECONDS: u64 = 60 * 60;
 pub const MAX_OPEN_SECONDS: u64 = 90 * 24 * 60 * 60;
@@ -56,7 +58,7 @@ pub enum Error {
     BadDeadline = 6,
     /// The suite must be between 1 byte and 32 KiB.
     BadSuite = 7,
-    /// Use 1 to 256 cases and a fuel limit above zero.
+    /// Use 1 to 256 cases and 1 to 10,000,000 fuel per case.
     BadLimits = 8,
     /// The title must be 1 to 100 bytes long.
     BadTitle = 9,
@@ -176,7 +178,7 @@ impl Greenlight {
         ensure((MIN_OPEN_SECONDS..=MAX_OPEN_SECONDS).contains(&open_for), Error::BadDeadline)?;
         ensure((1..=MAX_SUITE).contains(&suite.len()), Error::BadSuite)?;
         ensure(
-            (1..=MAX_CASES).contains(&terms.cases) && terms.fuel_per_case > 0,
+            (1..=MAX_CASES).contains(&terms.cases) && (1..=MAX_FUEL).contains(&terms.fuel_per_case),
             Error::BadLimits,
         )?;
         ensure((1..=MAX_TITLE).contains(&terms.title.len()), Error::BadTitle)?;

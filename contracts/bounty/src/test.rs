@@ -203,6 +203,7 @@ fn delivery_size_is_bounded() {
         let result = t.app.try_claim(&id, &t.solver, &delivery, &seal);
         assert_eq!(result, Err(Ok(Error::BadDelivery)));
     }
+    assert_eq!((MAX_CASES, MAX_FUEL), (gl::MAX_CASES, gl::MAX_FUEL));
     let sealed = gl::seal(&[9; 32], &[3; 32], &[1; 32], &[0; gl::MAX_SOLUTION]).unwrap();
     assert_eq!(sealed.len(), MAX_DELIVERY as usize);
 }
@@ -252,6 +253,7 @@ fn bad_terms_are_rejected() {
     assert_eq!(edit(|x| x.cases = 0), Error::BadLimits);
     assert_eq!(edit(|x| x.cases = MAX_CASES + 1), Error::BadLimits);
     assert_eq!(edit(|x| x.fuel_per_case = 0), Error::BadLimits);
+    assert_eq!(edit(|x| x.fuel_per_case = MAX_FUEL + 1), Error::BadLimits);
     assert_eq!(edit(|x| x.title = String::from_str(x.title.env(), "")), Error::BadTitle);
     assert_eq!(t.post_error(t.terms(), &[]), Error::BadSuite);
     let huge = std::vec![0; MAX_SUITE as usize + 1];
