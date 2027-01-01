@@ -16,7 +16,7 @@ export const NETWORKS: Record<NetworkName, Network> = {
     name: "testnet",
     passphrase: "Test SDF Network ; September 2015",
     rpcUrl: "https://soroban-testnet.stellar.org",
-    contractId: "CDILEZ6D6L5CYDJ7F7ZDM7K3OQHVDWLOHYY72U3HMXB23B36KZVTCTS5",
+    contractId: "CDZMY27VI3CLP2LYQGYKNZM3Z42YF4V37QSXKDPCFFUX2KLYCR37HT5N",
     xlm: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
     explorer: "https://stellar.expert/explorer/testnet",
   },

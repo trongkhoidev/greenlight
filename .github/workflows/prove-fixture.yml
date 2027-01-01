@@ -10,11 +10,10 @@ permissions:
 jobs:
   prove:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/prover
-      - run: greenlight estimate fixtures/job.json
       - run: greenlight prove fixtures/job.json --out fixtures
       - run: greenlight wrap fixtures/receipt.bin fixtures/seal.bin
       - uses: actions/upload-artifact@v4
