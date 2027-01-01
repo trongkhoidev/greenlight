@@ -123,9 +123,13 @@ const STEPS = [
   ],
 ];
 
+/** The list is sorted by reward, so the rest are the smallest ones. */
+const SHOWN = 4;
+
 export function HomePage() {
   const { client } = useSession();
   const { data, error, reload } = useLoad(() => listBounties(client), [client]);
+  const [all, setAll] = useState(false);
   return (
     <>
       <section className="hero">
@@ -173,10 +177,17 @@ export function HomePage() {
         )}
         {data && data.length > 0 && (
           <ul className="bounties">
-            {data.map((bounty) => (
+            {data.slice(0, all ? undefined : SHOWN).map((bounty) => (
               <BountyRow key={bounty.id} bounty={bounty} />
             ))}
           </ul>
+        )}
+        {data && data.length > SHOWN && !all && (
+          <p>
+            <button type="button" className="link" onClick={() => setAll(true)}>
+              Show {data.length - SHOWN} smaller bounties
+            </button>
+          </p>
         )}
       </section>
 
