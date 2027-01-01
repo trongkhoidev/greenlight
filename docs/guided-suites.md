@@ -9,7 +9,7 @@ There is one prebuilt module, [`guided_suite.wasm`](../examples/wasm/guided_suit
 - `generate` reads the plan and draws inputs from the contract's seed.
 - `check` works out the right answer from the plan and compares.
 
-A second module, `guided_solution.wasm`, has the same slot and answers by following the plan in it. With the client's own plan it is the reference answer. With a plan that was changed on purpose it is wrong code. It is used only in the browser, for evidence and previews, and never goes on-chain.
+A second module, `guided_solution.wasm`, has the same slot and answers by following the plan in it. With the client's own plan it is the reference answer. With a plan that was changed on purpose it is wrong code. The app uses it only in the browser, for evidence and previews.
 
 ## What a plan can say
 
@@ -46,7 +46,7 @@ The published `guided_suite.wasm`, with an empty slot, has the SHA-256 `1734cc2a
 
 ## Limits
 
-- **The rule is public.** For a number or a list, the plan says how to work out the answer, so the client pays for working code and not for a secret method. Set the reward with that in mind.
+- **The rule is public, and so is code that follows it.** Anybody can put the plan into `guided_solution.wasm`, which is 8 KB, prove it and claim the reward without writing code. The client still receives a program that gives the right answers, but the work they pay for is small. The form tells them to set the reward with that in mind. A job whose method is the valuable part needs a suite of your own that checks answers without containing them.
 - **The evidence covers the listed wrong solutions and no others.** Each one runs on 20 random seeds. A solution marked as not caught may also be one that gives the right answers.
 - **Some limits have no exact case.** A limit on `sum(...)` of a list may be missed by a few, because the search only tries lists of one repeated value. The evidence then shows the wrong solution as not caught.
 - **The search can refuse a rule that very few inputs reach.** The client has to write it in a simpler way.

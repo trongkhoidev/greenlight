@@ -137,7 +137,8 @@ export function parseFormula(text: string, fields: FieldName[], allowItem = fals
 
   /** People write "price - 10%" and mean 90% of the price, but it would take away 0.1. */
   const plain = (e: Expr) => {
-    if (e.kind === "/" && e.left.kind === "const" && tokens[next - 1].text === "%")
+    const percent = e.kind === "/" && e.right.kind === "const" && e.right.value === 100n;
+    if (percent && tokens[next - 1].text === "%")
       throw new Error(
         "A percentage has to multiply something. To take 10% off a price, write price * 90%.",
       );

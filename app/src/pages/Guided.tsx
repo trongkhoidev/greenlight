@@ -109,7 +109,7 @@ function Choices<T extends string>({
   error?: string;
 }) {
   return (
-    <fieldset className="picker" aria-invalid={!!error}>
+    <fieldset className="picker" data-invalid={error && ""} tabIndex={error ? -1 : undefined}>
       <legend>{legend}</legend>
       <div className="options">
         {options.map(([id, text, hint]) => (
@@ -190,9 +190,18 @@ function Describe({ draft, edit, problem }: PartProps) {
                   autoCapitalize="off"
                   placeholder="order total"
                   onFocus={() => (before.current = field.name)}
+                  onKeyDown={(event) => {
+                    // Leaving the box renames the input in the rules. Enter must not skip that.
+                    if (event.key !== "Enter") return;
+                    event.preventDefault();
+                    event.currentTarget.blur();
+                    event.currentTarget.focus();
+                  }}
                   onBlur={() => {
                     const old = before.current;
-                    const taken = draft.fields.some((other, n) => n !== i && other.name === old);
+                    const taken = draft.fields.some(
+                      (other, n) => n !== i && [old, field.name.trim()].includes(other.name.trim()),
+                    );
                     if (/^[a-z][a-z0-9 ]*$/i.test(old) && field.name.trim() && !taken)
                       edit((next) => rename(next, old, field.name.trim()));
                   }}
@@ -297,7 +306,13 @@ function NumberRule({ draft, edit, problem }: PartProps) {
     <div className="stack">
       <p className="hint">The first rule that fits gives the answer.</p>
       {rules.map((rule, r) => (
-        <fieldset className="rule" key={r}>
+        <fieldset
+          className="rule"
+          key={r}
+          data-invalid={problem(`number.rules.${r}`) && ""}
+          tabIndex={problem(`number.rules.${r}`) ? -1 : undefined}
+          aria-describedby={problem(`number.rules.${r}`) && `rule-${r}-problem`}
+        >
           <legend>Rule {r + 1}</legend>
           {rule.when.map((condition, c) => {
             const at = `number.rules.${r}.when.${c}`;
@@ -346,7 +361,9 @@ function NumberRule({ draft, edit, problem }: PartProps) {
             />
           </div>
           {problem(`number.rules.${r}`) && (
-            <p className="field-error">{problem(`number.rules.${r}`)}</p>
+            <p id={`rule-${r}-problem`} className="field-error">
+              {problem(`number.rules.${r}`)}
+            </p>
           )}
           <div className="row">
             {rule.when.length < LIMITS.conditions && (
@@ -421,7 +438,14 @@ function PickField({
   return (
     <Field label={label} error={error}>
       {(props) => (
-        <select {...props} value={value} onChange={(event) => onPick(event.target.value)}>
+        <select
+          {...props}
+          value={
+            draft.fields.find((field) => field.name.toLowerCase() === value.toLowerCase())?.name ??
+            ""
+          }
+          onChange={(event) => onPick(event.target.value)}
+        >
           <option value="">Choose an input</option>
           {draft.fields
             .filter((field) => field.kind === kind && field.name.trim())
@@ -795,7 +819,7 @@ export function GuidedPost() {
     moved.current = true;
   }, [step]);
   useEffect(() => {
-    document.querySelector<HTMLElement>('form [aria-invalid="true"]')?.focus();
+    document.querySelector<HTMLElement>('form :is([aria-invalid="true"], [data-invalid])')?.focus();
   }, [problems]);
 
   const edit: Edit = (change) => {
@@ -840,8 +864,12 @@ export function GuidedPost() {
     [plan],
   );
 
-  const shownHere = (found: Problem) =>
-    step === 0 || !/^(about|fields|answerName)/.test(found.where);
+  const inline =
+    /^(about|answerName|fields\.\d+\..+|round|number\.(otherwise|rules\.\d+(\..+(left|right|then))?)|list\.(from|change|first|keep\.\d+\.than)|split\..+)$/;
+  /** Problems that no box on this step can show. */
+  const loose = problems.filter(
+    ({ where }) => !inline.test(where) || (step > 0 && /^(about|answerName|fields)/.test(where)),
+  );
   const part = { draft, edit, problem };
   return (
     <div className="stack">
@@ -933,14 +961,8 @@ export function GuidedPost() {
               </div>
             </details>
           )}
-          {problems.some((found) => !shownHere(found)) && (
-            <Notice tone="bad">
-              Go back to “{STEPS[0]}”.{" "}
-              {problems
-                .filter((found) => !shownHere(found))
-                .map((found) => found.text)
-                .join(" ")}
-            </Notice>
+          {loose.length > 0 && (
+            <Notice tone="bad">{loose.map((found) => found.text).join(" ")}</Notice>
           )}
           <div className="row">
             {step > 0 && (
@@ -962,7 +984,12 @@ export function GuidedPost() {
           cases={cases}
           fuel={fuel}
           onBack={() => setStep(2)}
-        />
+        >
+          <Notice>
+            Everybody can read your rule, and it says how to get the answer. You pay for a finished
+            program that follows it, not for a secret method, so choose the reward to match.
+          </Notice>
+        </PublishForm>
       )}
     </div>
   );

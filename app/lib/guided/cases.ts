@@ -222,13 +222,15 @@ export function explore(plan: Plan): { cases: Case[]; reached: Set<number> } {
     if (s) marks[s.field].push(s.value - 1n, s.value, s.value + 1n);
   }
 
+  const shared = marks.flat();
   function pick(low: bigint, high: bigint, near: bigint[] = []): bigint {
-    const way = rng(0n, 7n);
+    const way = rng(0n, 8n);
     if (way === 0n) return low;
     if (way === 1n) return high;
     if (way === 2n) return (low + high) / 2n;
-    if (way === 3n) {
-      const inside = near.filter((m) => m >= low && m <= high);
+    if (way === 3n || way === 4n) {
+      // Inputs are often compared with each other, so a limit of one is tried on all.
+      const inside = (way === 3n ? near : shared).filter((m) => m >= low && m <= high);
       if (inside.length) return inside[Number(rng(0n, BigInt(inside.length - 1)))];
     }
     return rng(low, high);
@@ -252,12 +254,26 @@ export function explore(plan: Plan): { cases: Case[]; reached: Set<number> } {
     return box;
   }
 
+  /** Whether taking rule k or the next one that fits changes the answer at this point. */
+  const matters = (k: number, point: Point) => {
+    if (answer.kind !== "number") return false;
+    const later = k + 1 + decide(rules.slice(k + 1), point);
+    const result = (r: number) =>
+      roundTo(value(rules[r]?.then ?? answer.otherwise, point), answer.round);
+    return result(k) !== result(later);
+  };
+
+  /** Whether everything in rule k holds here, apart from this condition. */
+  const alone = (k: number, condition: Condition, point: Point) =>
+    rules[k].when.every((c) => c === condition || holds(c, point));
+
   /** Two neighbouring points where one condition of rule k flips and changes the decision. */
   function flip(k: number, condition: Condition): [Point, Point] | undefined {
     const around = boxFor(k, true, condition);
     const equality = condition.op === "=" || condition.op === "!=";
     const fields = [...fieldsOf([condition.left, condition.right])];
     let near: [Point, Point] | undefined;
+    let exact: [Point, Point] | undefined;
     // shortcut: lists are tried as one repeated value, so a sum limit may be missed by a few.
     for (let tries = 0; tries < 150; tries++) {
       for (const f of fields) {
@@ -295,14 +311,17 @@ export function explore(plan: Plan): { cases: Case[]; reached: Set<number> } {
             if (b > last || holds(condition, at(a)) === holds(condition, at(b))) continue;
             const [yes, no] = holds(condition, at(a)) ? [at(a), at(b)] : [at(b), at(a)];
             if (decide(rules, yes) !== k || decide(rules, no) <= k) continue;
-            // A flip that lands exactly on the limit is what tells "<" from "<=".
-            if (!difference(condition, yes) || !difference(condition, no)) return [yes, no];
             near ??= [yes, no];
+            if (!alone(k, condition, no)) continue;
+            // A flip that lands exactly on the limit is what tells "<" from "<=".
+            const tie = [yes, no].find((point) => !difference(condition, point));
+            if (tie && matters(k, tie)) return [yes, no];
+            if (tie) exact ??= [yes, no];
           }
         }
       }
     }
-    return near;
+    return exact ?? near;
   }
 
   /**
@@ -420,15 +439,25 @@ export function explore(plan: Plan): { cases: Case[]; reached: Set<number> } {
   /** A value where the result is exactly half way, for formulas that grow evenly in x. */
   const half = (at: (x: bigint) => Frac, low: bigint, high: bigint) => {
     if (low >= high) return;
-    const from = rng(low, high - 1n);
-    const a = at(from);
-    const b = at(from + 1n);
+    const a = at(low);
+    const b = at(low + 1n);
     if (a.d !== b.d) return;
-    for (let x = from, n = a.n; x <= high && x < from + 5000n; x++, n += b.n - a.n) {
-      if ((2n * n - a.d) % (2n * a.d)) continue;
-      const exact = at(x);
-      return (2n * exact.n - exact.d) % (2n * exact.d) ? undefined : x;
+    // Solves 2 * (a.n + t * (b.n - a.n)) = a.d modulo 2 * a.d with the extended Euclid algorithm.
+    const m = 2n * a.d;
+    const mod = (v: bigint, by: bigint) => ((v % by) + by) % by;
+    let [r, next, s, t] = [m, mod(2n * (b.n - a.n), m), 0n, 1n];
+    while (next) {
+      const q = r / next;
+      [r, next, s, t] = [next, r - q * next, t, s - q * t];
     }
+    const wanted = mod(a.d - 2n * a.n, m);
+    if (wanted % r) return;
+    const every = m / r;
+    const first = low + mod((wanted / r) * s, every);
+    if (first > high) return;
+    const x = first + every * rng(0n, (high - first) / every);
+    const exact = at(x);
+    return (2n * exact.n - exact.d) % (2n * exact.d) ? undefined : x;
   };
   const neighbours = (f: number): [bigint, bigint] => {
     const { min, max } = full[f];
@@ -438,16 +467,41 @@ export function explore(plan: Plan): { cases: Case[]; reached: Set<number> } {
 
   if (answer.kind === "number") {
     const witness: Point[] = [];
+    const everything = [
+      ...rules.flatMap((rule) => [...sides(rule.when), rule.then]),
+      answer.otherwise,
+    ];
     rules.forEach((rule, k) => {
       const fields = fieldsOf(sides(rule.when));
       for (const condition of rule.when) {
         const found = flip(k, condition);
+        if (!found || !alone(k, condition, found[1])) {
+          // Both sides may need other inputs, as in "b is c and c is not 3". Then only the
+          // side that this one condition refuses is tried.
+          const box = boxFor(k, true, condition);
+          for (let i = 0; rule.when.length > 1 && i < 2000; i++) {
+            const point = sample(box, true);
+            if (holds(condition, point) || decide(rules, point) <= k) continue;
+            if (!alone(k, condition, point) || !matters(k, point)) continue;
+            add(fix(point, fieldsOf(everything)));
+            break;
+          }
+        }
         if (!found) continue;
         const [yes, no] = found;
         witness[k] ??= yes;
         reached.add(k).add(decide(rules, no));
-        add(settle(k, yes, full, fields, (d) => d === k));
-        add(settle(k, no, full, fields, (d) => d > k));
+        for (const [point, ok] of [
+          [yes, (d: number) => d === k],
+          [no, (d: number) => d > k],
+        ] as const) {
+          let box = settle(k, point, full, fields, ok);
+          // Free inputs must not make the wrong side of the limit give the same answer.
+          const open = box && matters(k, point) && !difference(condition, point);
+          if (open && Array.from({ length: 60 }, () => sample(box!)).some((p) => !matters(k, p)))
+            box = fix(point, fieldsOf(everything));
+          add(box);
+        }
       }
     });
     for (let k = 0; k <= rules.length; k++) {
@@ -472,17 +526,34 @@ export function explore(plan: Plan): { cases: Case[]; reached: Set<number> } {
       };
       roundings(answer.round, draw, () => add(fix(point, needed)));
       if (answer.round !== "nearest") continue;
-      const numbers = [...fieldsOf([then])].filter((f) => !full[f].items);
-      for (let i = 0; numbers.length && i < 20; i++) {
-        const f = numbers[i % numbers.length];
+      const read = [...fieldsOf([then])];
+      for (let i = 0; read.length && i < 20; i++) {
+        const f = read[i % read.length];
         const base = sample(box, true);
-        const at = (x: bigint) => base.map((v, g) => (g === f ? x : v));
-        const x = half((x) => value(then, at(x)), box[f].min, box[f].max);
+        const { min, max, items } = box[f];
+        const count = BigInt(Math.max(1, items?.min ?? 1));
+        const at = (x: bigint) => base.map((v, g) => (g !== f ? v : items ? uniform(count, x) : x));
+        const x = half((x) => value(then, at(x)), min, max);
         if (x === undefined || decide(rules, at(x)) !== k) continue;
         add(fix(at(x), needed));
         break;
       }
     }
+    // Two rules that both fit, so that checking them in another order shows.
+    rules.forEach((rule, k) => {
+      for (const other of rules.slice(k + 1)) {
+        const box = boxFor(k, true);
+        for (const c of other.when) narrow(box, c, false);
+        for (let i = 0; i < 100; i++) {
+          const point = sample(box, true);
+          if (decide(rules, point) !== k || !other.when.every((c) => holds(c, point))) continue;
+          const [a, b] = [rule.then, other.then].map((e) => roundTo(value(e, point), answer.round));
+          if (a === b) continue;
+          add(fix(point, fieldsOf(everything)));
+          break;
+        }
+      }
+    });
     // Only a rule that no search reached costs random samples.
     for (let i = 0; i < 3000 && reached.size <= rules.length; i++)
       reached.add(decide(rules, sample(full)));
@@ -522,6 +593,18 @@ export function explore(plan: Plan): { cases: Case[]; reached: Set<number> } {
     };
     const others = fieldsOf(answer.keep.map((keep) => keep.than));
     others.delete(f);
+    // Repeats that the filters let through, whatever the length of the list.
+    for (let i = 0; answer.keep.length && items!.max >= 2 && i < 500; i++) {
+      const point = sample(full, true);
+      const v = pick(min, max);
+      const kept = several(f).every((n) => {
+        const at = point.map((old, g) => (g === f ? uniform(BigInt(n), v) : old));
+        return answer.keep.every((k) => test(k.op, compare(whole(v), value(k.than, at))));
+      });
+      if (!kept) continue;
+      add(list(fix(point, others), f, ...several(f), [v, v]));
+      break;
+    }
     for (const keep of answer.keep) {
       // Whether an item sits exactly at this limit and the other filters let it through.
       const ties = (item: bigint, point: Point) =>

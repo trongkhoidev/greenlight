@@ -93,7 +93,7 @@ export function Examples({ plan, count }: { plan: Plan; count: number }) {
       )}
       {error && <Notice tone="bad">{error}</Notice>}
       <div className="row">
-        <Button kind="quiet" busy={busy} onClick={draw}>
+        <Button kind="quiet" aria-disabled={busy} onClick={() => void (busy || draw())}>
           Draw other numbers
         </Button>
       </div>
@@ -185,7 +185,11 @@ export function Evidence({
       )}
       {error && <Notice tone="bad">{error}</Notice>}
       <div className="row">
-        <Button kind="quiet" busy={running} onClick={() => setRound((n) => n + 1)}>
+        <Button
+          kind="quiet"
+          aria-disabled={running}
+          onClick={() => running || setRound((n) => n + 1)}
+        >
           {running ? "Trying solutions" : round ? "Run again" : "Try wrong solutions"}
         </Button>
         <span className="hint" aria-live="polite">

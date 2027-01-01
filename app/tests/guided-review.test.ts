@@ -184,10 +184,10 @@ test("every mistake in the form is named where it is", () => {
     [
       fee,
       fields(total, { ...weight, name: "weight" }, number("spare", "0", "1")),
-      "fields.2.name",
+      "unused.2",
       /spare is not used/,
     ],
-    [fee, rule(">=", "1", "1", "2"), "fields.1.name", /not used/],
+    [fee, rule(">=", "1", "1", "2"), "unused.1", /not used/],
     [
       fee,
       { number: { rules: [], otherwise: "7" } },
@@ -670,10 +670,104 @@ test("many rules do not push out empty lists, and halves are tried", () => {
   );
 });
 
+test("mistakes found by review stay caught", async () => {
+  const number = (name: string, max: string) => ({ ...EXAMPLES[0].draft.fields[0], name, max });
+  const list = (name: string, max: string) => ({
+    ...EXAMPLES[2].draft.fields[0],
+    name,
+    min: "0",
+    max,
+  });
+  const empty = { change: "", unique: false, order: "given" as const, first: "" };
+  const between = (name: string, then: string) => ({
+    when: [
+      { left: name, op: ">=" as const, right: "400" },
+      { left: name, op: "<=" as const, right: "500" },
+    ],
+    then,
+  });
+  const drafts: Record<string, Draft> = {
+    repeats: {
+      ...EXAMPLES[2].draft,
+      fields: [list("a", "1000000"), number("x", "1000000")],
+      list: { ...empty, from: "a", keep: [{ op: "<", than: "x" }] },
+    },
+    "is not": {
+      ...EXAMPLES[0].draft,
+      fields: [number("a", "1000000"), number("b", "100"), { ...number("c", "10"), min: "1" }],
+      number: {
+        rules: [
+          {
+            when: [
+              { left: "b", op: "=", right: "c" },
+              { left: "c", op: "!=", right: "3" },
+            ],
+            then: "a + 1",
+          },
+        ],
+        otherwise: "a + c",
+      },
+    },
+    order: {
+      ...EXAMPLES[0].draft,
+      fields: [number("x", "1000"), number("y", "1000"), number("z", "1000")],
+      number: { rules: [between("x", "1"), between("y", "2"), between("z", "3")], otherwise: "0" },
+    },
+    agreeing: {
+      ...EXAMPLES[0].draft,
+      fields: [number("a", "10"), number("c", "1000")],
+      round: "down",
+      number: {
+        rules: [{ when: [{ left: "c", op: "<=", right: "1" }], then: "rounddown(a / 3) * 2" }],
+        otherwise: "a * 0.125",
+      },
+    },
+  };
+  for (const [name, draft] of Object.entries(drafts)) {
+    const { plan, problems } = buildPlan(draft);
+    assert.ok(plan, JSON.stringify(problems));
+    for await (const { label, right, caught, runs } of runEvidence({
+      runSuite,
+      suite: wasm("guided_suite"),
+      solution: wasm("guided_solution"),
+      plan,
+      cases: countCases(plan).recommended,
+      fuel: 1_000_000n,
+      runs: 60,
+      random: bytes,
+    }))
+      // Most answers of "agreeing" are 0, which is what the memorised code says when lost.
+      if (name !== "agreeing" || !label.startsWith("Memorised"))
+        assert.equal(caught, right ? 0 : runs, `${name}: ${label}`);
+  }
+  for (const [field, formula] of [
+    [number("x", "1000000"), "x / 100000"],
+    [list("x", "1000"), "sum(x) / 10"],
+  ] as const) {
+    const plan = buildPlan({
+      ...EXAMPLES[0].draft,
+      fields: [field],
+      round: "nearest",
+      number: { rules: [], otherwise: formula },
+    }).plan!;
+    const divisor = BigInt(formula.split("/ ")[1]);
+    assert.ok(
+      plan.cases.some(([{ spec }]) => {
+        if (spec.min !== spec.max) return false;
+        const sum = spec.min * BigInt(spec.items?.min ?? 1);
+        return sum % divisor === divisor / 2n && spec.items?.min === spec.items?.max;
+      }),
+      formula,
+    );
+  }
+});
+
 test("words that mislead are refused", () => {
   const { draft } = EXAMPLES[1];
   const off = structuredClone(draft);
   off.number.otherwise = "unit price - 10%";
+  assert.match(buildPlan(off).problems[0].text, /multiply/);
+  off.number.otherwise = "unit price - quantity%";
   assert.match(buildPlan(off).problems[0].text, /multiply/);
   assert.equal(buildPlan({ ...draft, about: "a\u202eb" }).problems[0].where, "about");
   assert.deepEqual(buildPlan({ ...draft, about: "First line\nsecond line" }).problems, []);

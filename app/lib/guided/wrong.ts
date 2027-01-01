@@ -83,6 +83,25 @@ function mistakes(plan: Plan): Wrong[][] {
           ];
         }),
       ),
+      rules.flatMap((rule, k) =>
+        rule.when.length < 2
+          ? []
+          : rule.when.map((c, j): Wrong => [
+              `Forgets the condition “${say(c.left)} is ${WORDS[c.op]}${say(c.right)}”`,
+              {
+                ...answer,
+                rules: rules.map((r, i) =>
+                  i === k ? { ...r, when: r.when.filter((_, n) => n !== j) } : r,
+                ),
+              },
+            ]),
+      ),
+      rules
+        .slice(1)
+        .map((rule, k) => [
+          `Checks rule ${k + 2} before rule ${k + 1}`,
+          { ...answer, rules: [...rules.slice(0, k), rule, rules[k], ...rules.slice(k + 2)] },
+        ]),
       [...rules.map((r) => r.then), otherwise].some(divides)
         ? roundings(answer.round, (round) => ({ ...answer, round }))
         : [],
@@ -165,7 +184,10 @@ function mistakes(plan: Plan): Wrong[][] {
         ...roundings(change.round, (round) => ({ ...answer, change: { ...change, round } })),
       );
   }
-  if (answer.unique) wrong.push(["Keeps repeated items", { ...answer, unique: false }]);
+  wrong.push([
+    answer.unique ? "Keeps repeated items" : "Removes repeated items",
+    { ...answer, unique: !answer.unique },
+  ]);
   if (answer.order !== "given") {
     const order = answer.order === "up" ? "down" : "up";
     wrong.push(["Does not sort", { ...answer, order: "given" }]);

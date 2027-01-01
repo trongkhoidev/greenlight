@@ -327,8 +327,7 @@ function inspect(plan: Plan, unread = new Set<number>(), complete = true): Probl
       add("fields.0.max", "No input can change. Let at least one take more than one value.");
     if (!used.size) add(result, "The answer does not depend on any input.");
     fields.forEach(({ name }, i) => {
-      if (!used.has(i))
-        add(`fields.${i}.name`, `${name} is not used. Use it in a rule or remove it.`);
+      if (!used.has(i)) add(`unused.${i}`, `${name} is not used. Use it in a rule or remove it.`);
     });
   }
 

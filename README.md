@@ -58,7 +58,7 @@ Payment and delivery happen in the same call. A developer cannot be paid without
 
 No code is generated. One prebuilt module holds the rule as data, so the bounty page can read the rule back from the bytes on Stellar and check that the rest is the published module. Solvers see the rule in words, the byte format with a worked example, and a Rust file to start from. At least 8 cases in every guided bounty are fully random and drawn after the commitment.
 
-The rule is public, so a guided bounty buys working code and not a secret method. Text, dates and fractions as inputs are not supported. [`docs/guided-suites.md`](docs/guided-suites.md) has the format, the trust argument and its limits. A suite you wrote yourself can still be uploaded under "Advanced".
+The rule is public and says how to reach the answer, so a guided bounty buys a finished program and not a secret method. Our own reference module can claim it too, so keep the reward small. Text, dates and fractions as inputs are not supported. [`docs/guided-suites.md`](docs/guided-suites.md) has the format, the trust argument and its limits. A suite you wrote yourself can still be uploaded under "Advanced".
 
 ## Solve a bounty
 

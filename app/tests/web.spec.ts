@@ -76,6 +76,14 @@ test("a client posts a rule in plain words and a solver reads it from Stellar", 
   await page.getByRole("button", { name: "Next: set the rule" }).click();
   await expect(page.getByLabel("Name").first()).toBeFocused();
   await page.getByLabel("Name").first().fill("unit price");
+  // A new input has no rule yet, so the next step is where it is missed.
+  await page.getByRole("button", { name: "Add an input" }).click();
+  await page.getByLabel("Name").last().fill("distance");
+  await page.getByRole("button", { name: "Next: set the rule" }).click();
+  await page.getByRole("button", { name: "Next: check the tests" }).click();
+  await expect(page.getByRole("alert")).toContainText("distance is not used");
+  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Remove input distance" }).click();
   await page.getByRole("button", { name: "Next: set the rule" }).click();
 
   const formula = page.getByLabel("Rule 1, answer");
