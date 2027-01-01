@@ -26,7 +26,8 @@ function validate(form: Form): Partial<Form> {
   } catch (reason) {
     errors.reward = (reason as Error).message;
   }
-  const whole = (text: string, max: number) => /^\d+$/.test(text) && Number(text) >= 1 && Number(text) <= max;
+  const whole = (text: string, max: number) =>
+    /^\d+$/.test(text) && Number(text) >= 1 && Number(text) <= max;
   if (!whole(form.days, 90)) errors.days = "Enter 1 to 90 days";
   if (!whole(form.cases, 256)) errors.cases = "Enter 1 to 256 cases";
   if (!whole(form.fuel, 1e7)) errors.fuel = "Enter 1 to 10000000";
@@ -36,7 +37,13 @@ function validate(form: Form): Partial<Form> {
 export function PostPage() {
   const { client, network, signer } = useSession();
   const { busy, error, run } = useAction();
-  const [form, setForm] = useState<Form>({ title: SUITES[0].title, reward: "10", days: "7", cases: "16", fuel: "1000000" });
+  const [form, setForm] = useState<Form>({
+    title: SUITES[0].title,
+    reward: "10",
+    days: "7",
+    cases: "16",
+    fuel: "1000000",
+  });
   const [picked, setPicked] = useState(SUITES[0].id);
   const [upload, setUpload] = useState<Uint8Array>();
   const [pickError, setPickError] = useState<string>();
@@ -104,19 +111,40 @@ export function PostPage() {
   return (
     <div className="narrow">
       <h1>Post a bounty</h1>
-      <p className="lead">The suite is the contract: whatever passes it gets paid, so test it with wrong answers first.</p>
+      <p className="lead">
+        The suite is the contract: whatever passes it gets paid, so test it with wrong answers
+        first.
+      </p>
       <form className="panel stack" onSubmit={submit} noValidate>
         <ModulePicker label="Acceptance suite" examples={SUITES} value={picked} onPick={pick} />
-        {pickError ? <Notice tone="bad">{pickError}</Notice> : <p className="hint">{about ?? "Your own suite. It is stored publicly on Stellar."}</p>}
-        <Field label="Title" error={errors.title}>{(props) => <input {...props} {...input("title")} />}</Field>
+        {pickError ? (
+          <Notice tone="bad">{pickError}</Notice>
+        ) : (
+          <p className="hint">{about ?? "Your own suite. It is stored publicly on Stellar."}</p>
+        )}
+        <Field label="Title" error={errors.title}>
+          {(props) => <input {...props} {...input("title")} />}
+        </Field>
         <div className="grid2">
-          <Field label="Reward in XLM" error={errors.reward} hint="Locked in the contract when you post">
+          <Field
+            label="Reward in XLM"
+            error={errors.reward}
+            hint="Locked in the contract when you post"
+          >
             {(props) => <input {...props} {...input("reward")} inputMode="decimal" />}
           </Field>
-          <Field label="Open for (days)" error={errors.days} hint="Unclaimed rewards return to you after this">
+          <Field
+            label="Open for (days)"
+            error={errors.days}
+            hint="Unclaimed rewards return to you after this"
+          >
             {(props) => <input {...props} {...input("days")} inputMode="numeric" />}
           </Field>
-          <Field label="Test cases" error={errors.cases} hint="More cases catch rarer bugs but take longer to prove">
+          <Field
+            label="Test cases"
+            error={errors.cases}
+            hint="More cases catch rarer bugs but take longer to prove"
+          >
             {(props) => <input {...props} {...input("cases")} inputMode="numeric" />}
           </Field>
           <Field label="Fuel per case" error={errors.fuel} hint="Roughly one unit per instruction">
@@ -124,8 +152,8 @@ export function PostPage() {
           </Field>
         </div>
         <Notice>
-          Posting downloads a <span className="mono">.key</span> file. It is the only way to open the
-          code you pay for, and nobody can recover it for you.
+          Posting downloads a <span className="mono">.key</span> file. It is the only way to open
+          the code you pay for, and nobody can recover it for you.
         </Notice>
         {error && <Notice tone="bad">{error}</Notice>}
         <Button type="submit" busy={busy} disabled={!signer}>

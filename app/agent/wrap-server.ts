@@ -41,7 +41,10 @@ async function withReceipt<T>(receipt: Buffer, use: (dir: string) => Promise<T>)
 
 export const localProver: Prover = {
   verify: (receipt) =>
-    withReceipt(receipt, async (dir) => void (await run(bin, ["verify", join(dir, "receipt.bin")]))),
+    withReceipt(
+      receipt,
+      async (dir) => void (await run(bin, ["verify", join(dir, "receipt.bin")])),
+    ),
   wrap: (receipt) =>
     withReceipt(receipt, async (dir) => {
       await run(bin, ["wrap", join(dir, "receipt.bin"), join(dir, "seal.bin")]);

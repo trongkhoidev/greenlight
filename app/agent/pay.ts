@@ -12,7 +12,8 @@ export async function payForWrap(url: string, receipt: Buffer, secret: string) {
     headers: { "content-type": "application/octet-stream" },
     body: new Uint8Array(receipt),
   });
-  if (!response.ok) throw new Error(`The wrap service answered ${response.status}: ${await response.text()}`);
+  if (!response.ok)
+    throw new Error(`The wrap service answered ${response.status}: ${await response.text()}`);
   const header = response.headers.get("PAYMENT-RESPONSE");
   if (!header) throw new Error("The wrap service sent no payment receipt");
   return {

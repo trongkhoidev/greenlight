@@ -6,14 +6,20 @@ import { commitment, open, publicKey, runSuite } from "../agent/core";
 import { createApp, type Prover } from "../agent/wrap-server";
 import { explain, fromHex, fromStroops, randomBytes, toStroops } from "../lib/greenlight";
 
-const wasm = (name: string) => readFileSync(new URL(`../../examples/wasm/${name}.wasm`, import.meta.url));
+const wasm = (name: string) =>
+  readFileSync(new URL(`../../examples/wasm/${name}.wasm`, import.meta.url));
 
 test("amounts keep every stroop", () => {
-  for (const [text, stroops] of [["10", 100_000_000n], ["0.0000001", 1n], ["1.5", 15_000_000n]] as const) {
+  for (const [text, stroops] of [
+    ["10", 100_000_000n],
+    ["0.0000001", 1n],
+    ["1.5", 15_000_000n],
+  ] as const) {
     assert.equal(toStroops(text), stroops);
     assert.equal(fromStroops(stroops), text);
   }
-  for (const bad of ["", "-1", "1.12345678", "1e3", "abc", "1."]) assert.throws(() => toStroops(bad));
+  for (const bad of ["", "-1", "1.12345678", "1e3", "abc", "1."])
+    assert.throws(() => toStroops(bad));
 });
 
 test("errors become one sentence", () => {

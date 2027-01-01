@@ -1,4 +1,9 @@
-import { getNetworkDetails, isConnected, requestAccess, signTransaction } from "@stellar/freighter-api";
+import {
+  getNetworkDetails,
+  isConnected,
+  requestAccess,
+  signTransaction,
+} from "@stellar/freighter-api";
 import { Keypair } from "@stellar/stellar-sdk";
 import { basicNodeSigner } from "@stellar/stellar-sdk/contract";
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
@@ -32,7 +37,8 @@ function savedSigner(network: NetworkName): Signer | undefined {
 }
 
 function firstNetwork(): NetworkName {
-  const wanted = new URLSearchParams(location.search).get("network") ?? localStorage.getItem(NETWORK);
+  const wanted =
+    new URLSearchParams(location.search).get("network") ?? localStorage.getItem(NETWORK);
   return wanted === "mainnet" && NETWORKS.mainnet.contractId ? "mainnet" : "testnet";
 }
 
@@ -59,7 +65,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setSigner(testSigner(keypair.secret()));
       },
       async useExtension() {
-        if (!(await isConnected()).isConnected) throw new Error("Varial (formerly Freighter) was not found in this browser.");
+        if (!(await isConnected()).isConnected)
+          throw new Error("Varial (formerly Freighter) was not found in this browser.");
         const access = await requestAccess();
         if (access.error) throw new Error(access.error.message);
         const details = await getNetworkDetails();

@@ -1,0 +1,5 @@
+dist
+lib/core
+lib/bindings.ts
+package-lock.json
+test-results

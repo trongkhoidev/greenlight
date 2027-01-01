@@ -57,9 +57,10 @@ export async function send<T>(
   // Reports a contract error from the simulation before asking for a signature.
   transaction.result.unwrap();
   const sent = await transaction.signAndSend();
-  const hash = sent.getTransactionResponse && "txHash" in sent.getTransactionResponse
-    ? sent.getTransactionResponse.txHash
-    : sent.sendTransactionResponse!.hash;
+  const hash =
+    sent.getTransactionResponse && "txHash" in sent.getTransactionResponse
+      ? sent.getTransactionResponse.txHash
+      : sent.sendTransactionResponse!.hash;
   return { value: sent.result.unwrap(), hash };
 }
 

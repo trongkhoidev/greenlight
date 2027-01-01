@@ -45,17 +45,31 @@ function LiveRun() {
   return (
     <section className="panel live" aria-labelledby="live-title">
       <h2 id="live-title">Split 10 XLM three ways. Where does the last stroop go?</h2>
-      <p className="muted">Run both answers against a real acceptance suite. Every run draws new cases.</p>
+      <p className="muted">
+        Run both answers against a real acceptance suite. Every run draws new cases.
+      </p>
       <Cases total={CASES} passed={result?.passed ?? 0} failed={result?.failed} />
       <p className="verdict" aria-live="polite">
         {!done && "No run yet"}
-        {done && result.failed === undefined && <strong className="good-text">All {CASES} cases pass. This one can be paid.</strong>}
-        {done && result.failed !== undefined && <strong className="bad-text">Case {result.failed + 1} fails. No proof exists for this code.</strong>}
+        {done && result.failed === undefined && (
+          <strong className="good-text">All {CASES} cases pass. This one can be paid.</strong>
+        )}
+        {done && result.failed !== undefined && (
+          <strong className="bad-text">
+            Case {result.failed + 1} fails. No proof exists for this code.
+          </strong>
+        )}
       </p>
-      <p className="seed mono">{result ? `seed ${result.seed.slice(0, 24)}…` : "seed: drawn when you run"}</p>
+      <p className="seed mono">
+        {result ? `seed ${result.seed.slice(0, 24)}…` : "seed: drawn when you run"}
+      </p>
       <div className="row">
-        <Button busy={busy} onClick={() => start("split")}>Run the correct code</Button>
-        <Button kind="quiet" busy={busy} onClick={() => start("wrong")}>Run the buggy code</Button>
+        <Button busy={busy} onClick={() => start("split")}>
+          Run the correct code
+        </Button>
+        <Button kind="quiet" busy={busy} onClick={() => start("wrong")}>
+          Run the buggy code
+        </Button>
       </div>
       {error && <Notice tone="bad">{error}</Notice>}
     </section>
@@ -67,8 +81,12 @@ function BountyRow({ bounty }: { bounty: BountyView }) {
   return (
     <li>
       <a className="bounty" href={`#/bounty/${id}`}>
-        <span className="bounty-title"><span className="muted mono">#{id}</span> {terms.title}</span>
-        <span className="muted">{terms.cases} cases, {terms.fuel_per_case.toLocaleString("en")} fuel</span>
+        <span className="bounty-title">
+          <span className="muted mono">#{id}</span> {terms.title}
+        </span>
+        <span className="muted">
+          {terms.cases} cases, {terms.fuel_per_case.toLocaleString("en")} fuel
+        </span>
         <span className="muted">{status === 0 ? timeLeft(terms.deadline) : ""}</span>
         <StatusTag status={status} expired={isExpired(terms.deadline)} />
         <Reward bounty={bounty} />
@@ -80,14 +98,30 @@ function BountyRow({ bounty }: { bounty: BountyView }) {
 export function Reward({ bounty }: { bounty: BountyView }) {
   const { network } = useSession();
   const unit = bounty.terms.token === network.xlm ? "XLM" : "units of another token";
-  return <strong className="reward">{fromStroops(bounty.terms.reward)} {unit}</strong>;
+  return (
+    <strong className="reward">
+      {fromStroops(bounty.terms.reward)} {unit}
+    </strong>
+  );
 }
 
 const STEPS = [
-  ["Lock the reward with its tests", "The client posts a WebAssembly suite: one function makes test inputs, another judges the answers."],
-  ["Commit, then get a seed", "The solver publishes a hash of their code. Only then does the contract draw the seed that generates the cases."],
-  ["Prove it on your machine", "A zero-knowledge proof says the committed code passes, and that the sealed copy opens to that same code."],
-  ["Paid and delivered together", "Stellar checks the proof, pays the solver and stores the sealed code, which only the client can open."],
+  [
+    "Lock the reward with its tests",
+    "The client posts a WebAssembly suite: one function makes test inputs, another judges the answers.",
+  ],
+  [
+    "Commit, then get a seed",
+    "The solver publishes a hash of their code. Only then does the contract draw the seed that generates the cases.",
+  ],
+  [
+    "Prove it on your machine",
+    "A zero-knowledge proof says the committed code passes, and that the sealed copy opens to that same code.",
+  ],
+  [
+    "Paid and delivered together",
+    "Stellar checks the proof, pays the solver and stores the sealed code, which only the client can open.",
+  ],
 ];
 
 export function HomePage() {
@@ -104,8 +138,15 @@ export function HomePage() {
             reward for the code.
           </p>
           <div className="row">
-            <a className="button primary" href="#/post">Post a bounty</a>
-            <a className="button quiet" href="https://github.com/trongkhoidev/greenlight#solve-a-bounty">Solve one from the command line</a>
+            <a className="button primary" href="#/post">
+              Post a bounty
+            </a>
+            <a
+              className="button quiet"
+              href="https://github.com/trongkhoidev/greenlight#solve-a-bounty"
+            >
+              Solve one from the command line
+            </a>
           </div>
         </div>
         <LiveRun />
@@ -113,16 +154,42 @@ export function HomePage() {
 
       <section aria-labelledby="list-title">
         <h2 id="list-title">Bounties</h2>
-        {error && <Notice tone="bad">{error} <Button kind="quiet" onClick={reload}>Try again</Button></Notice>}
-        {!data && !error && <div className="skeleton" role="status"><span className="sr-only">Loading bounties</span></div>}
-        {data?.length === 0 && <Notice>No bounties yet. <a href="#/post">Post the first one</a>.</Notice>}
-        {data && data.length > 0 && <ul className="bounties">{data.map((bounty) => <BountyRow key={bounty.id} bounty={bounty} />)}</ul>}
+        {error && (
+          <Notice tone="bad">
+            {error}{" "}
+            <Button kind="quiet" onClick={reload}>
+              Try again
+            </Button>
+          </Notice>
+        )}
+        {!data && !error && (
+          <div className="skeleton" role="status">
+            <span className="sr-only">Loading bounties</span>
+          </div>
+        )}
+        {data?.length === 0 && (
+          <Notice>
+            No bounties yet. <a href="#/post">Post the first one</a>.
+          </Notice>
+        )}
+        {data && data.length > 0 && (
+          <ul className="bounties">
+            {data.map((bounty) => (
+              <BountyRow key={bounty.id} bounty={bounty} />
+            ))}
+          </ul>
+        )}
       </section>
 
       <section aria-labelledby="how-title">
         <h2 id="how-title">How a bounty gets paid</h2>
         <ol className="steps">
-          {STEPS.map(([title, text]) => <li key={title}><h3>{title}</h3><p>{text}</p></li>)}
+          {STEPS.map(([title, text]) => (
+            <li key={title}>
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </li>
+          ))}
         </ol>
       </section>
 
@@ -131,11 +198,17 @@ export function HomePage() {
         <div className="split">
           <div className="panel">
             <h3>Public on Stellar</h3>
-            <p>The suite, the reward, the deadline, both addresses, the seed, a hash of the code and the sealed code.</p>
+            <p>
+              The suite, the reward, the deadline, both addresses, the seed, a hash of the code and
+              the sealed code.
+            </p>
           </div>
           <div className="panel">
             <h3>Only the client, after paying</h3>
-            <p>The solution. The proof, the network and the service that compresses proofs never see it.</p>
+            <p>
+              The solution. The proof, the network and the service that compresses proofs never see
+              it.
+            </p>
           </div>
         </div>
       </section>

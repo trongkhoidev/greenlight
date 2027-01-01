@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useId, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useState,
+  type ButtonHTMLAttributes,
+  type ReactNode,
+} from "react";
 import { explain, Status } from "../lib/greenlight";
 import { useSession } from "./wallet";
 
@@ -45,14 +52,26 @@ export function Button({
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & { busy?: boolean; kind?: "primary" | "quiet" }) {
   return (
-    <button type="button" {...rest} className={`button ${kind}`} disabled={rest.disabled || busy} aria-busy={busy}>
+    <button
+      type="button"
+      {...rest}
+      className={`button ${kind}`}
+      disabled={rest.disabled || busy}
+      aria-busy={busy}
+    >
       {busy && <span className="spinner" aria-hidden />}
       {children}
     </button>
   );
 }
 
-export function Notice({ tone = "info", children }: { tone?: "info" | "bad" | "good"; children: ReactNode }) {
+export function Notice({
+  tone = "info",
+  children,
+}: {
+  tone?: "info" | "bad" | "good";
+  children: ReactNode;
+}) {
   return (
     <div className={`notice ${tone}`} role={tone === "bad" ? "alert" : "status"}>
       {children}
@@ -67,13 +86,23 @@ const STATUS = {
 } as const;
 
 export function StatusTag({ status, expired }: { status: Status; expired?: boolean }) {
-  const [label, tone] = expired && status === Status.Open ? ["Expired", "refunded"] : STATUS[status];
+  const [label, tone] =
+    expired && status === Status.Open ? ["Expired", "refunded"] : STATUS[status];
   return <span className={`tag ${tone}`}>{label}</span>;
 }
 
 /** One square per test case: the picture of what the contract is asked to believe. */
-export function Cases({ total, passed, failed }: { total: number; passed: number; failed?: number }) {
-  const label = failed === undefined ? `${passed} of ${total} cases passed` : `Case ${failed + 1} failed`;
+export function Cases({
+  total,
+  passed,
+  failed,
+}: {
+  total: number;
+  passed: number;
+  failed?: number;
+}) {
+  const label =
+    failed === undefined ? `${passed} of ${total} cases passed` : `Case ${failed + 1} failed`;
   return (
     <div className="cases" role="img" aria-label={label}>
       {Array.from({ length: total }, (_, i) => (
@@ -85,23 +114,54 @@ export function Cases({ total, passed, failed }: { total: number; passed: number
 
 export const short = (text: string) => `${text.slice(0, 5)}…${text.slice(-5)}`;
 
-export function Explorer({ kind, value, children }: { kind: "tx" | "account" | "contract"; value: string; children?: ReactNode }) {
+export function Explorer({
+  kind,
+  value,
+  children,
+}: {
+  kind: "tx" | "account" | "contract";
+  value: string;
+  children?: ReactNode;
+}) {
   const { network } = useSession();
   return (
-    <a className="mono" href={`${network.explorer}/${kind}/${value}`} target="_blank" rel="noreferrer">
+    <a
+      className="mono"
+      href={`${network.explorer}/${kind}/${value}`}
+      target="_blank"
+      rel="noreferrer"
+    >
       {children ?? short(value)}
       <span className="sr-only"> (opens Stellar Expert)</span>
     </a>
   );
 }
 
-export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: (props: { id: string; "aria-describedby"?: string; "aria-invalid"?: boolean }) => ReactNode }) {
+export function Field({
+  label,
+  hint,
+  error,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  error?: string;
+  children: (props: {
+    id: string;
+    "aria-describedby"?: string;
+    "aria-invalid"?: boolean;
+  }) => ReactNode;
+}) {
   const id = useId();
   const note = error ?? hint;
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      {children({ id, "aria-describedby": note ? `${id}-note` : undefined, "aria-invalid": !!error })}
+      {children({
+        id,
+        "aria-describedby": note ? `${id}-note` : undefined,
+        "aria-invalid": !!error,
+      })}
       {note && (
         <p id={`${id}-note`} className={error ? "field-error" : "hint"}>
           {note}
@@ -129,7 +189,13 @@ export function ModulePicker({
       <legend>{label}</legend>
       <div className="chips">
         {examples.map((example) => (
-          <button key={example.id} type="button" className="chip" aria-pressed={value === example.id} onClick={() => onPick({ id: example.id })}>
+          <button
+            key={example.id}
+            type="button"
+            className="chip"
+            aria-pressed={value === example.id}
+            onClick={() => onPick({ id: example.id })}
+          >
             {example.name}
           </button>
         ))}

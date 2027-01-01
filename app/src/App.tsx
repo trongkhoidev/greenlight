@@ -24,10 +24,11 @@ export function WalletButton() {
   const { busy, error, run } = useAction();
   const menu = useRef<HTMLDetailsElement>(null);
   const close = () => menu.current?.removeAttribute("open");
-  const pick = (action: () => Promise<void>) => run(async () => {
-    await action();
-    close();
-  });
+  const pick = (action: () => Promise<void>) =>
+    run(async () => {
+      await action();
+      close();
+    });
 
   return (
     <details className="wallet" ref={menu} onKeyDown={(event) => event.key === "Escape" && close()}>
@@ -38,17 +39,29 @@ export function WalletButton() {
         {session.signer ? (
           <>
             <p className="mono break">{session.signer.address}</p>
-            <Button kind="quiet" onClick={() => { session.disconnect(); close(); }}>Disconnect</Button>
+            <Button
+              kind="quiet"
+              onClick={() => {
+                session.disconnect();
+                close();
+              }}
+            >
+              Disconnect
+            </Button>
           </>
         ) : (
           <>
             {session.network.name === "testnet" && (
               <>
-                <Button busy={busy} onClick={() => pick(session.useTestWallet)}>Use a test wallet</Button>
+                <Button busy={busy} onClick={() => pick(session.useTestWallet)}>
+                  Use a test wallet
+                </Button>
                 <p className="hint">Made in this browser and funded with test XLM.</p>
               </>
             )}
-            <Button kind="quiet" busy={busy} onClick={() => pick(session.useExtension)}>Connect Varial</Button>
+            <Button kind="quiet" busy={busy} onClick={() => pick(session.useExtension)}>
+              Connect Varial
+            </Button>
           </>
         )}
         {error && <Notice tone="bad">{error}</Notice>}
@@ -62,9 +75,18 @@ function NetworkSwitch() {
   const available = Object.values(NETWORKS).filter((option) => option.contractId);
   if (available.length < 2) return <span className="tag">testnet</span>;
   return (
-    <select aria-label="Network" className="network" value={network.name}
-      onChange={(event) => { setNetwork(event.target.value as NetworkName); location.hash = "#/"; }}>
-      {available.map(({ name }) => <option key={name}>{name}</option>)}
+    <select
+      aria-label="Network"
+      className="network"
+      value={network.name}
+      onChange={(event) => {
+        setNetwork(event.target.value as NetworkName);
+        location.hash = "#/";
+      }}
+    >
+      {available.map(({ name }) => (
+        <option key={name}>{name}</option>
+      ))}
     </select>
   );
 }
@@ -75,30 +97,65 @@ function Shell() {
   const id = route.match(/^bounty\/(\d+)$/)?.[1];
   return (
     <>
-      <a className="skip" href="#main" onClick={(event) => { event.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to content</a>
+      <a
+        className="skip"
+        href="#main"
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById("main")?.focus();
+        }}
+      >
+        Skip to content
+      </a>
       <header className="top">
         <div className="wrap bar">
-          <a className="brand" href="#/"><img src="/favicon.svg" alt="" width="28" height="28" />Greenlight</a>
+          <a className="brand" href="#/">
+            <img src="/favicon.svg" alt="" width="28" height="28" />
+            Greenlight
+          </a>
           <nav aria-label="Main">
-            <a href="#/" aria-current={route === "" ? "page" : undefined}>Bounties</a>
-            <a href="#/post" aria-current={route === "post" ? "page" : undefined}>Post a bounty</a>
+            <a href="#/" aria-current={route === "" ? "page" : undefined}>
+              Bounties
+            </a>
+            <a href="#/post" aria-current={route === "post" ? "page" : undefined}>
+              Post a bounty
+            </a>
           </nav>
-          <div className="tools"><NetworkSwitch /><WalletButton /></div>
+          <div className="tools">
+            <NetworkSwitch />
+            <WalletButton />
+          </div>
         </div>
       </header>
       {network.name === "mainnet" && (
-        <div className="wrap"><Notice>Mainnet moves real XLM. The contracts have not been audited, so keep rewards small.</Notice></div>
+        <div className="wrap">
+          <Notice>
+            Mainnet moves real XLM. The contracts have not been audited, so keep rewards small.
+          </Notice>
+        </div>
       )}
       <main id="main" tabIndex={-1} className="wrap">
-        {id ? <BountyPage key={`${network.name}-${id}`} id={Number(id)} /> : route === "post" ? <PostPage /> : <HomePage key={network.name} />}
+        {id ? (
+          <BountyPage key={`${network.name}-${id}`} id={Number(id)} />
+        ) : route === "post" ? (
+          <PostPage />
+        ) : (
+          <HomePage key={network.name} />
+        )}
       </main>
       <footer className="wrap">
         <a href="https://github.com/trongkhoidev/greenlight">Source</a>
-        <a href={`${network.explorer}/contract/${network.contractId}`}>Contract on {network.name}</a>
+        <a href={`${network.explorer}/contract/${network.contractId}`}>
+          Contract on {network.name}
+        </a>
         <span>Unaudited. MIT licensed.</span>
       </footer>
     </>
   );
 }
 
-export const App = () => <SessionProvider><Shell /></SessionProvider>;
+export const App = () => (
+  <SessionProvider>
+    <Shell />
+  </SessionProvider>
+);

@@ -59,7 +59,9 @@ test("post, check, commit and export a job on testnet", async ({ page }) => {
     { name: "seal.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(260) },
   ]);
   await page.getByRole("button", { name: "Claim", exact: true }).click();
-  await expect(page.getByText("The proof does not match this bounty, commitment and seed.")).toBeVisible();
+  await expect(
+    page.getByText("The proof does not match this bounty, commitment and seed."),
+  ).toBeVisible();
 });
 
 test("an unknown bounty is explained", async ({ page }) => {
@@ -72,6 +74,8 @@ test("nothing overflows on a phone", async ({ page }) => {
   for (const path of ["/", "/#/post", "/#/bounty/0"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+    ).toBeLessThanOrEqual(0);
   }
 });

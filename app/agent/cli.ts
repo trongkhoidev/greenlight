@@ -8,7 +8,18 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { connect, explain, fromHex, fromStroops, getBounty, hex, makeJob, randomBytes, send, toStroops } from "../lib/greenlight";
+import {
+  connect,
+  explain,
+  fromHex,
+  fromStroops,
+  getBounty,
+  hex,
+  makeJob,
+  randomBytes,
+  send,
+  toStroops,
+} from "../lib/greenlight";
 import { NETWORKS, type NetworkName } from "../lib/networks";
 import { commitment, open, publicKey, runSuite } from "./core";
 import { payForWrap } from "./pay";

@@ -15,3 +15,4 @@ soroban-sdk = "30.0.0"
 [dev-dependencies]
 soroban-sdk = { version = "30.0.0", features = ["testutils"] }
 greenlight-core = { path = "../../crates/core" }
+hex-literal = "1"
