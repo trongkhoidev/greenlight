@@ -59,4 +59,3 @@ jobs:
             app/work/**/receipt.bin
             app/work/**/delivery.bin
             app/work/**/seal.bin
-            app/work/**/job.json
