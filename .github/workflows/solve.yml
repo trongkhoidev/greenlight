@@ -12,9 +12,14 @@ on:
       solution:
         description: Path of the solution module
         default: examples/wasm/payout_split_solution.wasm
+      resume_run:
+        description: Finish this earlier run, whose proof exists but was not claimed
+      resume_solver:
+        description: The address that the earlier run committed as
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   solve:
@@ -44,11 +49,26 @@ jobs:
           nohup npx tsx agent/wrap-server.ts > wrap.log 2>&1 &
           for _ in $(seq 30); do curl -s localhost:4021 > /dev/null && break; sleep 1; done
       - name: Solve the bounty
+        if: ${{ !inputs.resume_run }}
         working-directory: app
         env:
           BOUNTY: ${{ inputs.bounty }}
           SOLUTION: ${{ inputs.solution }}
         run: npx tsx agent/cli.ts solve "$BOUNTY" "../$SOLUTION" --wrap-url http://localhost:4021
+      - if: ${{ inputs.resume_run }}
+        uses: actions/download-artifact@v4
+        with:
+          name: bounty-${{ inputs.bounty }}
+          path: app/work
+          run-id: ${{ inputs.resume_run }}
+          github-token: ${{ github.token }}
+      - name: Claim with the earlier proof
+        if: ${{ inputs.resume_run }}
+        working-directory: app
+        env:
+          BOUNTY: ${{ inputs.bounty }}
+          SOLVER: ${{ inputs.resume_solver }}
+        run: npx tsx agent/cli.ts claim "$BOUNTY" "$SOLVER" "work/bounty-$BOUNTY" --wrap-url http://localhost:4021
       - if: always()
         run: cat app/wrap.log
       - if: always()

@@ -3,6 +3,7 @@
  *
  *   post  <suite.wasm> --title "..." --reward 10 [--cases 16] [--fuel 1000000] [--days 7]
  *   solve <id> <solution.wasm> [--wrap-url http://localhost:4021]
+ *   claim <id> <solver address> <dir with receipt.bin and delivery.bin> [--wrap-url ...]
  *   open  <id> <client.key> <out.wasm>
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -24,7 +25,7 @@ import { NETWORKS, type NetworkName } from "../lib/networks";
 import { commitment, open, publicKey, runSuite } from "./core";
 import { payForWrap } from "./pay";
 import { greenlight } from "./prover";
-import { openWallet } from "./wallet";
+import { openWallet, type Wallet } from "./wallet";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -107,6 +108,14 @@ async function solve(id: number, solutionPath: string) {
   writeFileSync(join(dir, "job.json"), JSON.stringify(job, null, 2));
   greenlight("prove", join(dir, "job.json"), "--out", dir);
 
+  await claim(id, wallet.address, dir, wallet);
+}
+
+/**
+ * Wraps the receipt in `dir` and claims. The reward always goes to `solver`, and
+ * anyone may send the claim, so this can also finish a run that stopped.
+ */
+async function claim(id: number, solver: string, dir: string, wallet: Wallet) {
   const [receipt, seal] = [join(dir, "receipt.bin"), join(dir, "seal.bin")];
   if (values["wrap-url"]) {
     const paid = await payForWrap(values["wrap-url"], readFileSync(receipt), wallet.secret);
@@ -117,14 +126,14 @@ async function solve(id: number, solutionPath: string) {
   }
 
   const claimed = await send(
-    client.claim({
+    connect(network, wallet).claim({
       id,
-      solver: wallet.address,
+      solver,
       delivery: readFileSync(join(dir, "delivery.bin")),
       seal: readFileSync(seal),
     }),
   );
-  console.log(`claimed ${fromStroops(terms.reward)} XLM\n  ${txLink(claimed.hash)}`);
+  console.log(`claimed for ${solver}\n  ${txLink(claimed.hash)}`);
 }
 
 async function openDelivery(id: number, keyPath: string, outPath: string) {
@@ -145,9 +154,12 @@ try {
   if (!network?.contractId) throw new Error(`Greenlight is not deployed on ${values.network}`);
   if (command === "post") await post(need(args[0], "suite"));
   else if (command === "solve") await solve(Number(need(args[0], "id")), need(args[1], "solution"));
-  else if (command === "open") {
+  else if (command === "claim") {
+    const id = Number(need(args[0], "id"));
+    await claim(id, need(args[1], "solver"), need(args[2], "directory"), await openWallet(network));
+  } else if (command === "open") {
     await openDelivery(Number(need(args[0], "id")), need(args[1], "key"), need(args[2], "output"));
-  } else throw new Error("Use post, solve or open");
+  } else throw new Error("Use post, solve, claim or open");
 } catch (error) {
   console.error(`error: ${explain(error)}`);
   process.exitCode = 1;
