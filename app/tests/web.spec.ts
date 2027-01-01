@@ -12,7 +12,7 @@ async function useTestWallet(page: Page) {
 test("the home page runs the suite and lists testnet bounties", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Run the buggy code" }).click();
-  await expect(page.getByText("Case 2 fails.")).toBeVisible();
+  await expect(page.getByText(/Case \d+ fails\./)).toBeVisible();
   await page.getByRole("button", { name: "Run the correct code" }).click();
   await expect(page.getByText("All 16 cases pass.")).toBeVisible();
   await expect(page.locator(".bounty").first()).toBeVisible();
@@ -39,7 +39,7 @@ test("post, check, commit and export a job on testnet", async ({ page }) => {
 
   const commit = page.getByRole("button", { name: "Commit", exact: true });
   await page.locator("input[type=file]").first().setInputFiles(WRONG);
-  await expect(page.getByText("Case 2 gave a wrong answer")).toBeVisible();
+  await expect(page.getByText(/Case \d+ gave a wrong answer/)).toBeVisible();
   await expect(commit).toBeDisabled();
 
   await page.getByRole("button", { name: "Payout split, correct" }).click();

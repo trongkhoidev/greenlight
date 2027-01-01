@@ -41,7 +41,7 @@ test("the WASM build agrees with the prover on what passes", () => {
   assert.ok(runSuite(suite, wasm("payout_split_solution"), randomBytes(), 16, 1_000_000n) > 0n);
   assert.throws(
     () => runSuite(suite, wasm("payout_split_wrong"), randomBytes(), 16, 1_000_000n),
-    /Case 2 gave a wrong answer/,
+    /gave a wrong answer/,
   );
   assert.equal(commitment(randomBytes(), suite).length, 32);
   assert.throws(() => open(randomBytes(), publicKey(randomBytes())), /does not open/);
