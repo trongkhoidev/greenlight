@@ -112,7 +112,7 @@ Everything below is on Stellar testnet.
 | Bounty | [`CBYLHAIYPCWATW6ARUZ2MG6IAFH6JPXGCJURO2S2TD7QQ36Y6JJMOCTA`](https://stellar.expert/explorer/testnet/contract/CBYLHAIYPCWATW6ARUZ2MG6IAFH6JPXGCJURO2S2TD7QQ36Y6JJMOCTA) |
 | RISC Zero verifier | [`CACULKH6WEWEOAVHPWP3VFEHCMXSXSKHGGP62JY6ZX6H2SOVZFBU5Q3K`](https://stellar.expert/explorer/testnet/contract/CACULKH6WEWEOAVHPWP3VFEHCMXSXSKHGGP62JY6ZX6H2SOVZFBU5Q3K) |
 
-Bounty 0 went through the whole flow with a real proof:
+Two bounties went through the whole flow with real proofs. Bounty 0, the payout split:
 
 | Step | Transaction |
 | --- | --- |
@@ -121,7 +121,11 @@ Bounty 0 went through the whole flow with a real proof:
 | The developer pays 0.5 XLM for the wrap over x402 | [9754078c](https://stellar.expert/explorer/testnet/tx/9754078c0b6228c1a8053f3685fdda03427e0dcf2c8ee5fc48f9fe95fc2420e9) |
 | The contract verifies the proof, pays 25 XLM and stores the sealed code | [dabfb818](https://stellar.expert/explorer/testnet/tx/dabfb8183c0cea6b234b68ec7f845c74edb62ed74006f4d17647481c39076109) |
 
-We played both sides, with our own example suite and solution. The proof was made in [one workflow run](https://github.com/trongkhoidev/greenlight/actions/runs/53091217462), which then hit a five-minute timeout while it waited for the wrap. [A second run](https://github.com/trongkhoidev/greenlight/actions/runs/53097795024) picked up the same proof, paid for the wrap and claimed. The timeout is fixed. The client's key opened the delivery to the same bytes as `examples/wasm/payout_split_solution.wasm`.
+The proof was made in [one workflow run](https://github.com/trongkhoidev/greenlight/actions/runs/53091217462), which then hit a five-minute timeout while it waited for the wrap. [A second run](https://github.com/trongkhoidev/greenlight/actions/runs/53097795024) picked up the same proof, paid for the wrap and claimed. The timeout is fixed. The client's key opened the delivery to the same bytes as `examples/wasm/payout_split_solution.wasm`.
+
+Bounty 1, sorting inside a fuel limit, went from commit to claim in [a single run](https://github.com/trongkhoidev/greenlight/actions/runs/53091220980): [commit](https://stellar.expert/explorer/testnet/tx/982ec48195eed23f712f2332a1d766566ae0c98d758ff68a02b1f4308df06c66), [x402 payment](https://stellar.expert/explorer/testnet/tx/211051b5417b8305ceb98dd0167a167b754f592b79ce0cc56fa94e55790d3046), [claim of 40 XLM](https://stellar.expert/explorer/testnet/tx/70026475b41b5dd4d4e5ccca5235357045cc747d77a478c93f62a4fd9d567a53).
+
+We played both sides of both bounties, with our own example suites and solutions.
 
 ## What makes it hard to cheat
 
@@ -145,7 +149,7 @@ RISC Zero 3.2.0 [fixed three bugs](https://github.com/risc0/risc0/releases/tag/v
 - **Retries.** A developer can commit again and get a new seed. Code that fails one case in ten passes 16 cases about one time in five, so use more cases, and make `generate` produce the edge cases every time, as the examples do.
 - **The first valid claim wins.** Other developers who were proving at the same time get nothing.
 - **Pure functions only.** No network, clock or files. Code is limited to 16 KB and suites to 32 KB.
-- **Proving is slow without a GPU.** On free GitHub runners the example took between 35 and 56 minutes to prove, and the wrap between 3 and more than 5.
+- **Proving is slow without a GPU.** On free GitHub runners the payout split took between 35 and 56 minutes to prove, the sort took 84, and the wrap between 3 and more than 5.
 - **Losing the `.key` file means losing the code**, even though the reward has been paid.
 - There is no public wrap service yet. You run it yourself, or use the workflow.
 
