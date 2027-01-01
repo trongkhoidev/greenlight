@@ -58,7 +58,7 @@ cd app && npm ci
 npm run agent -- solve 0 ../solution.wasm --wrap-url http://localhost:4021
 ```
 
-`solve` downloads the suite, tests the code, commits, proves, pays for the wrap and claims. Without `GREENLIGHT_SECRET` it creates a testnet wallet through Friendbot. `npm run agent -- post` and `open` cover the client's side.
+`solve` downloads the suite, tests the code, commits, proves, pays for the wrap and claims. Without `GREENLIGHT_SECRET` it creates a testnet wallet through Friendbot. `npm run agent -- post` and `open` cover the client's side. If a run stops after proving, `npm run agent -- claim` finishes it from the saved files.
 
 ### Write a suite or a solution
 
@@ -105,7 +105,23 @@ To run the whole flow with a real proof, fork the repository and start the [`sol
 
 ## Check it on-chain
 
-TXTABLE
+Everything below is on Stellar testnet.
+
+| Contract | Address |
+| --- | --- |
+| Bounty | [`CBYLHAIYPCWATW6ARUZ2MG6IAFH6JPXGCJURO2S2TD7QQ36Y6JJMOCTA`](https://stellar.expert/explorer/testnet/contract/CBYLHAIYPCWATW6ARUZ2MG6IAFH6JPXGCJURO2S2TD7QQ36Y6JJMOCTA) |
+| RISC Zero verifier | [`CACULKH6WEWEOAVHPWP3VFEHCMXSXSKHGGP62JY6ZX6H2SOVZFBU5Q3K`](https://stellar.expert/explorer/testnet/contract/CACULKH6WEWEOAVHPWP3VFEHCMXSXSKHGGP62JY6ZX6H2SOVZFBU5Q3K) |
+
+Bounty 0 went through the whole flow with a real proof:
+
+| Step | Transaction |
+| --- | --- |
+| The client locks 25 XLM | [a9a76792](https://stellar.expert/explorer/testnet/tx/a9a76792ba2d4c33b9e5b8f6c5bdde10fab371535ef82be0b328a0d32a53947f) |
+| The developer commits and gets a seed | [97ad0942](https://stellar.expert/explorer/testnet/tx/97ad0942e1af93e2fcebfeaa7badb97cd21a5ad8a15138531c476b1f75b5e28a) |
+| The developer pays 0.5 XLM for the wrap over x402 | [9754078c](https://stellar.expert/explorer/testnet/tx/9754078c0b6228c1a8053f3685fdda03427e0dcf2c8ee5fc48f9fe95fc2420e9) |
+| The contract verifies the proof, pays 25 XLM and stores the sealed code | [dabfb818](https://stellar.expert/explorer/testnet/tx/dabfb8183c0cea6b234b68ec7f845c74edb62ed74006f4d17647481c39076109) |
+
+We played both sides, with our own example suite and solution. The proof was made in [one workflow run](https://github.com/trongkhoidev/greenlight/actions/runs/53091217462), which then hit a five-minute timeout while it waited for the wrap. [A second run](https://github.com/trongkhoidev/greenlight/actions/runs/53097795024) picked up the same proof, paid for the wrap and claimed. The timeout is fixed. The client's key opened the delivery to the same bytes as `examples/wasm/payout_split_solution.wasm`.
 
 ## What makes it hard to cheat
 
@@ -118,6 +134,10 @@ TXTABLE
 | Loop forever | Each case has a fuel limit, which is part of the proof |
 | Change the rules after posting | The contract has no admin, no upgrade and no way to edit a bounty |
 
+### The verifier runs RISC Zero 3.2.0 parameters
+
+RISC Zero 3.2.0 [fixed three bugs](https://github.com/risc0/risc0/releases/tag/v3.2.0), each of which let a prover forge a receipt. A verifier that holds older parameters still accepts those forgeries. The commit of Nethermind's verifier that we build from ships the 3.0.0 parameters, so Greenlight deploys its own copy with the 3.2.0 ones in [`parameters.json`](contracts/verifier/parameters.json). The contract reports the selector `2f34b762`, which is the one RISC Zero published for that release.
+
 ## Limits
 
 - **Unaudited.** The contracts, the guest and the [verifier](https://github.com/NethermindEth/stellar-risc0-verifier) have had no external audit.
@@ -125,7 +145,7 @@ TXTABLE
 - **Retries.** A developer can commit again and get a new seed. Code that fails one case in ten passes 16 cases about one time in five, so use more cases, and make `generate` produce the edge cases every time, as the examples do.
 - **The first valid claim wins.** Other developers who were proving at the same time get nothing.
 - **Pure functions only.** No network, clock or files. Code is limited to 16 KB and suites to 32 KB.
-- **Proving is slow without a GPU.** PROVETIME
+- **Proving is slow without a GPU.** On free GitHub runners the example took between 35 and 56 minutes to prove, and the wrap between 3 and more than 5.
 - **Losing the `.key` file means losing the code**, even though the reward has been paid.
 - There is no public wrap service yet. You run it yourself, or use the workflow.
 
@@ -136,7 +156,7 @@ TXTABLE
 | [`crates/core`](crates/core) | Suite runner, sealed delivery and proof statement, shared by the prover, the agent and the browser |
 | [`prover`](prover) | zkVM guest, its reproducible binary, and the `greenlight` CLI |
 | [`contracts/bounty`](contracts/bounty) | The Soroban contract |
-| [`contracts/verifier`](contracts/verifier) | Nethermind's verifier, built by [`scripts/build-verifier.sh`](scripts/build-verifier.sh) |
+| [`contracts/verifier`](contracts/verifier) | Nethermind's verifier with the RISC Zero 3.2.0 parameters, built by [`scripts/build-verifier.sh`](scripts/build-verifier.sh) |
 | [`app`](app) | Web app, agent and wrap service |
 | [`examples`](examples) | Two suites with solutions |
 

@@ -69,11 +69,12 @@ export async function getBounty(client: Client, id: number): Promise<BountyView>
   return { ...(await client.bounty({ id })).result.unwrap(), id };
 }
 
-/** Newest first. */
+/** The newest bounties, highest reward first. */
 export async function listBounties(client: Client, limit = 30): Promise<BountyView[]> {
   const count = (await client.count()).result;
   const ids = Array.from({ length: Math.min(count, limit) }, (_, i) => count - 1 - i);
-  return Promise.all(ids.map((id) => getBounty(client, id)));
+  const bounties = await Promise.all(ids.map((id) => getBounty(client, id)));
+  return bounties.sort((a, b) => Number(b.terms.reward - a.terms.reward));
 }
 
 export function makeJob(

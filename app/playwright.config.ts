@@ -8,10 +8,14 @@ export default defineConfig({
   workers: 2,
   // These tests talk to the real testnet, which has slow moments.
   retries: 1,
-  use: { baseURL: "http://localhost:4173", channel: "chrome", acceptDownloads: true },
+  use: { baseURL: "http://localhost:4174", channel: "chrome", acceptDownloads: true },
   webServer: {
-    command: "npx vite preview --port 4173 --strictPort",
-    url: "http://localhost:4173",
+    command:
+      "npx vite build --outDir dist-test && npx vite preview --outDir dist-test --port 4174 --strictPort",
+    env: {
+      VITE_TESTNET_CONTRACT: "CCWLHQYNY2Z4XO2V7LMFJ42L5IVH7BMPHAPQADPFPJAFTFNRNCT54NH2",
+    },
+    url: "http://localhost:4174",
     reuseExistingServer: !process.env.CI,
   },
 });
