@@ -54,7 +54,7 @@ The published `guided_suite.wasm`, with an empty slot, has the SHA-256 `1734cc2a
 - **A small range can be answered from a list.** If an input only goes from 1 to 3, a table of three answers is correct code.
 - **The client's description is not tested.** Only the rule is. The page says so.
 - **The solver delivers a WebAssembly module**, not source code.
-- **Proving costs more than for a hand-written suite.** With 16 cases the four examples took 7 to 11 million zkVM cycles in the executor. The payout split example takes 4 million and the sort example 14 million.
+- **Proving costs more than for a hand-written suite.** With 16 cases the four examples in the form, answered by the reference module, took 7 to 9 million zkVM cycles in the executor. The payout split example takes 4 million and the sort example 14 million.
 - Unaudited, like the rest of Greenlight.
 
 ## Format
