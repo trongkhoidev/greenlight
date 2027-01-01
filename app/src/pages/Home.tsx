@@ -46,7 +46,8 @@ function LiveRun() {
     <section className="panel live" aria-labelledby="live-title">
       <h2 id="live-title">Split 10 XLM three ways. Where does the last stroop go?</h2>
       <p className="muted">
-        Run both answers against a real acceptance suite. Every run draws new cases.
+        A stroop is the smallest unit of XLM. Run both answers against the tests of a real bounty.
+        Every run draws new cases.
       </p>
       <Cases total={CASES} passed={result?.passed ?? 0} failed={result?.failed} />
       <p className="verdict" aria-live="polite">
@@ -84,9 +85,7 @@ function BountyRow({ bounty }: { bounty: BountyView }) {
         <span className="bounty-title">
           <span className="muted mono">#{id}</span> {terms.title}
         </span>
-        <span className="muted">
-          {terms.cases} cases, {terms.fuel_per_case.toLocaleString("en")} fuel
-        </span>
+        <span className="muted">{terms.cases} test cases</span>
         <span className="muted">{status === 0 ? timeLeft(terms.deadline) : ""}</span>
         <StatusTag status={status} expired={isExpired(terms.deadline)} />
         <Reward bounty={bounty} />
@@ -107,20 +106,20 @@ export function Reward({ bounty }: { bounty: BountyView }) {
 
 const STEPS = [
   [
-    "Lock the reward with its tests",
-    "The client posts a WebAssembly suite: one function makes test inputs, another judges the answers.",
+    "Say what the code must do",
+    "Fill in a form: what goes in, and the rule for the right answer. It becomes the tests. You check them, then lock the reward.",
   ],
   [
-    "Commit, then get a seed",
-    "The solver publishes a hash of their code. Only then does the contract draw the seed that generates the cases.",
+    "A developer locks in their code",
+    "They publish a fingerprint of it. Only then are the test cases drawn at random, so nobody can prepare the answers.",
   ],
   [
-    "Prove it on your machine",
-    "A zero-knowledge proof says the committed code passes, and that the sealed copy opens to that same code.",
+    "Their computer proves that it passes",
+    "The proof is a piece of maths, called a zero-knowledge proof. It shows that the code passes without showing the code.",
   ],
   [
     "Paid and delivered together",
-    "Stellar checks the proof, pays the solver and stores the sealed code, which only the client can open.",
+    "The Stellar network checks the proof, pays the developer and hands over the code, sealed so that only the client can open it.",
   ],
 ];
 
@@ -133,9 +132,9 @@ export function HomePage() {
         <div>
           <h1>Code bounties that pay when the code passes</h1>
           <p className="lead">
-            Who goes first, the client or the developer? Here, neither. Tests decide the bounty, a
-            zero-knowledge proof shows the code passes them, and one Stellar transaction swaps the
-            reward for the code.
+            Who goes first, the client or the developer? Here, neither. You say what a right answer
+            is, and the reward and the code change hands in one step when the tests pass. No
+            programming or blockchain knowledge needed to post.
           </p>
           <div className="row">
             <a className="button primary" href="#/post">
@@ -199,15 +198,15 @@ export function HomePage() {
           <div className="panel">
             <h3>Public on Stellar</h3>
             <p>
-              The suite, the reward, the deadline, both addresses, the seed, a hash of the code and
-              the sealed code.
+              The rules and tests, the reward, the deadline, both addresses, the random number
+              behind the test cases, a fingerprint of the code and the sealed code.
             </p>
           </div>
           <div className="panel">
             <h3>Only the client, after paying</h3>
             <p>
-              The solution. The proof, the network and the service that compresses proofs never see
-              it.
+              The code. The proof does not reveal it, and neither the network nor the service that
+              compresses proofs sees it.
             </p>
           </div>
         </div>

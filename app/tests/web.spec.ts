@@ -22,6 +22,7 @@ test("post, check, commit and export a job on testnet", async ({ page }) => {
   await page.goto("/");
   await useTestWallet(page);
   await page.getByRole("link", { name: "Post a bounty" }).first().click();
+  await page.getByRole("button", { name: "Advanced: use your own test module" }).click();
 
   await page.getByLabel("Reward in XLM").fill("0");
   await page.getByRole("button", { name: /and post/ }).click();
@@ -62,6 +63,57 @@ test("post, check, commit and export a job on testnet", async ({ page }) => {
   await expect(
     page.getByText("The proof does not match this bounty, commitment and seed."),
   ).toBeVisible();
+});
+
+test("a client posts a rule in plain words and a solver reads it from Stellar", async ({
+  page,
+}) => {
+  await page.goto("/#/post");
+  await page.getByRole("button", { name: "Bulk discount" }).click();
+
+  // A problem is named at the field that has it.
+  await page.getByLabel("Name").first().fill("");
+  await page.getByRole("button", { name: "Next: set the rule" }).click();
+  await expect(page.getByLabel("Name").first()).toBeFocused();
+  await page.getByLabel("Name").first().fill("unit price");
+  await page.getByRole("button", { name: "Next: set the rule" }).click();
+
+  const formula = page.getByLabel("Rule 1, answer");
+  await formula.fill("unit price * cost");
+  await page.getByRole("button", { name: "Next: check the tests" }).click();
+  await expect(page.locator(".field-error")).toContainText("cost");
+  await formula.fill("unit price * quantity * 80%");
+  await page.getByRole("button", { name: "Next: check the tests" }).click();
+
+  // Nobody gets past this step without reading the answers and seeing the evidence.
+  const next = page.getByRole("button", { name: "Next: set the reward" });
+  await expect(page.getByText("Passes all 20 runs")).toBeVisible();
+  await expect(page.getByText(/solutions tried in this tab/)).toBeVisible();
+  await expect(page.locator(".checks .bad-text")).toHaveCount(0);
+  await expect(page.locator(".checks li", { hasText: "Memorised" })).toContainText(
+    "Caught in all 20 runs",
+  );
+  await expect(next).toBeDisabled();
+  await page.getByLabel("I read these answers").check();
+  await next.click();
+
+  await page.getByRole("button", { name: "Make a test wallet" }).click();
+  await page.getByLabel("Title").fill("Guided web test");
+  await page.getByLabel("Reward in XLM").fill("1.5");
+  const keyFile = page.waitForEvent("download");
+  await page.getByRole("button", { name: /and post/ }).click();
+  await keyFile;
+
+  await expect(page.getByRole("heading", { name: "Guided web test" })).toBeVisible();
+  await expect(page.getByText(/byte for byte/)).toBeVisible();
+  await expect(page.locator(".rules")).toContainText("When quantity is at least 10");
+  await page.getByText("Input and answer format, for developers").click();
+  const starter = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download the starter file" }).click();
+  expect(readFileSync(await (await starter).path(), "utf8")).toContain("fn answer(");
+  await page.getByText("See what these tests catch").click();
+  await page.getByRole("button", { name: "Try wrong solutions" }).click();
+  await expect(page.getByText("Passes all 20 runs")).toBeVisible();
 });
 
 test("an unknown bounty is explained", async ({ page }) => {

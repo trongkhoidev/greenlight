@@ -481,7 +481,8 @@ pre {
 legend {
   font-weight: 500;
 }
-input:not([type="file"]),
+textarea,
+input:not([type="file"], [type="radio"], [type="checkbox"]),
 select {
   width: 100%;
   min-height: 44px;
@@ -495,7 +496,12 @@ select {
 select.network {
   width: auto;
 }
-input[aria-invalid="true"] {
+textarea {
+  resize: vertical;
+}
+input[aria-invalid="true"],
+textarea[aria-invalid="true"],
+select[aria-invalid="true"] {
   border-color: var(--red);
 }
 .field-error {
@@ -571,6 +577,214 @@ legend {
 .drop:hover {
   border-color: var(--green);
   color: var(--ink);
+}
+
+.progress {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+  counter-reset: progress;
+}
+.progress li {
+  counter-increment: progress;
+  border-top: 3px solid var(--line-strong);
+  color: var(--muted);
+}
+.progress li:has(button),
+.progress li[aria-current] {
+  border-color: var(--green);
+}
+.progress li[aria-current] {
+  color: var(--ink);
+  font-weight: 600;
+}
+.progress span,
+.progress button {
+  display: block;
+  width: 100%;
+  padding: 0.6rem 0;
+  text-align: left;
+}
+.progress span::before,
+.progress button::before {
+  content: counter(progress) ". ";
+}
+.progress button,
+.link {
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--green);
+  cursor: pointer;
+}
+.link {
+  min-height: 44px;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.progress button:hover,
+.link:hover {
+  color: var(--green-dark);
+  text-decoration: underline;
+}
+h2:focus {
+  outline: none;
+}
+.guided,
+.guided > section + section {
+  gap: 1.5rem;
+}
+.guided > section + section {
+  border-top: 1px solid var(--line);
+  padding-top: 1.5rem;
+}
+.input-row,
+.rule {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin: 0;
+  padding: 1rem;
+  min-width: 0;
+}
+.input-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  align-items: start;
+}
+.input-row > .button {
+  justify-self: start;
+}
+.rule legend {
+  padding-inline: 0.35rem;
+}
+fieldset.rule {
+  display: grid;
+  gap: 0.75rem;
+}
+.condition {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: start;
+}
+.condition .word {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.condition .box {
+  flex: 1 1 9rem;
+  display: grid;
+  gap: 0.35rem;
+}
+.condition select {
+  flex: 0 1 auto;
+  width: auto;
+}
+.options {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+}
+.option {
+  display: flex;
+  gap: 0.75rem;
+  align-items: start;
+  min-height: 44px;
+  padding-block: 0.55rem;
+  cursor: pointer;
+}
+.option input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0.15rem 0 0;
+  accent-color: var(--green);
+}
+.option .hint {
+  display: block;
+}
+.more > summary {
+  display: list-item;
+  min-height: 44px;
+  padding-block: 0.6rem;
+  color: var(--green);
+  font-weight: 500;
+  cursor: pointer;
+}
+.more > summary + * {
+  margin-top: 0.5rem;
+}
+.rules ul,
+.rules ol {
+  margin: 0.5rem 0 0;
+  padding-left: 1.4rem;
+  display: grid;
+  gap: 0.35rem;
+  overflow-wrap: anywhere;
+}
+.quote {
+  margin-block: 0.5rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.examples,
+.checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.examples:empty {
+  display: none;
+}
+.examples {
+  max-height: 26rem;
+  overflow-y: auto;
+}
+.examples li,
+.checks li {
+  padding: 0.7rem 1rem;
+  overflow-wrap: anywhere;
+}
+.examples li + li,
+.checks li + li {
+  border-top: 1px solid var(--line);
+}
+.examples p:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 1.25rem;
+}
+.examples strong {
+  font-variant-numeric: tabular-nums;
+}
+.gives::before {
+  content: "→ ";
+  color: var(--muted);
+}
+.checks li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.15rem 1rem;
+}
+.checks li > span:last-child {
+  font-weight: 500;
+}
+.bytes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.bytes dd {
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 
 .notice {
@@ -663,6 +877,23 @@ footer {
   }
   .bounty {
     padding-inline: 1.15rem;
+  }
+  .input-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .condition .box,
+  .condition select {
+    flex: 1 1 100%;
+  }
+  .condition .word {
+    min-height: 0;
+  }
+  .progress li:not([aria-current]) :is(span, button) {
+    font-size: 0;
+  }
+  .progress li:not([aria-current]) :is(span, button)::before {
+    content: counter(progress);
+    font-size: 1rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {

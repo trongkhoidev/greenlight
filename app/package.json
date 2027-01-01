@@ -37,7 +37,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 4173",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/agent.test.ts",
+    "test": "tsx --test tests/*.test.ts",
     "test:web": "playwright test",
     "agent": "tsx agent/cli.ts",
     "wrap-server": "tsx agent/wrap-server.ts",

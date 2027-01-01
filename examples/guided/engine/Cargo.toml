@@ -1,0 +1,11 @@
+[package]
+name = "guided-engine"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+greenlight-abi = { path = "../../abi" }
+
+[dev-dependencies]
+greenlight-core = { path = "../../../crates/core" }

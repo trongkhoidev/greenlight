@@ -32,7 +32,7 @@ sequenceDiagram
     S-->>C: sealed code, which only the client can open
 ```
 
-1. The client locks a reward next to an acceptance suite. The suite is a WebAssembly module with two jobs: `generate` makes a test input, and `check` judges an answer.
+1. The client locks a reward next to an acceptance suite. The suite is a WebAssembly module with two jobs: `generate` makes a test input, and `check` judges an answer. Clients who do not write code [describe the rule in a form](#post-a-bounty-without-writing-code), and the app turns it into a suite.
 2. The developer commits to a hash of their code. Only then does the contract draw the seed that `generate` uses, so the answers cannot be hard-coded.
 3. The developer's machine runs the suite inside the [RISC Zero](https://risczero.com) zkVM. The proof says: *the code behind this commitment passes every case for this seed, within the fuel limit, and this sealed blob opens to that same code for this client.*
 4. The contract rebuilds that statement from its own storage, verifies the proof, pays the reward and stores the sealed code. If nobody claims in time, the client gets the reward back.
@@ -46,6 +46,19 @@ Payment and delivery happen in the same call. A developer cannot be paid without
 | The suite, reward, deadline and both addresses | The code |
 | A salted hash of the code, the seed and the sealed code | The client's key that opens it |
 | The fact that the code passes | How much fuel it used, or anything else about how it works |
+
+## Post a bounty without writing code
+
+[Post a bounty](https://greenlight-stellar.vercel.app/#/post) asks four things:
+
+1. **What goes in and what comes out.** Whole numbers or lists of them, with the smallest and largest value of each.
+2. **The rule.** For example: when `order total` is at least 5000 the fee is 0, otherwise `500 + weight * 20`. An answer can also be a cleaned-up list, or a total shared fairly by weights.
+3. **Are these tests right?** The page shows real test cases with their answers, including both sides of every limit it finds, and asks the client to confirm them. Then it runs the finished suite in the browser against wrong solutions, such as one that ignores a rule or rounds the other way, and shows which ones were caught.
+4. **The reward.**
+
+No code is generated. One prebuilt module holds the rule as data, so the bounty page can read the rule back from the bytes on Stellar and check that the rest is the published module. Solvers see the rule in words, the byte format with a worked example, and a Rust file to start from. At least 8 cases in every guided bounty are fully random and drawn after the commitment.
+
+The rule is public, so a guided bounty buys working code and not a secret method. Text, dates and fractions as inputs are not supported. [`docs/guided-suites.md`](docs/guided-suites.md) has the format, the trust argument and its limits. A suite you wrote yourself can still be uploaded under "Advanced".
 
 ## Solve a bounty
 
@@ -100,7 +113,8 @@ To run the whole flow with a real proof, fork the repository and start the [`sol
 | --- | --- |
 | Suite runner, hostile modules, sealed delivery | `cd crates/core && cargo test` |
 | Contract, including a real proof against the real verifier | `cd contracts && cargo test` |
-| Agent and wrap service | `cd app && npm test` |
+| Engine of the guided suites | `cd examples && cargo test -p guided-engine` |
+| Agent, wrap service and guided plans | `cd app && npm test` |
 | Browser, against testnet | `cd app && npx playwright test` |
 
 ## Check it on-chain
@@ -148,6 +162,7 @@ RISC Zero 3.2.0 [fixed three bugs](https://github.com/risc0/risc0/releases/tag/v
 - **The suite is the whole agreement.** Code that passes a weak suite gets paid. Try wrong answers before you post.
 - **Retries.** A developer can commit again and get a new seed. Code that fails one case in ten passes 16 cases about one time in five, so use more cases, and make `generate` produce the edge cases every time, as the examples do.
 - **The first valid claim wins.** Other developers who were proving at the same time get nothing.
+- **Guided evidence is a sample.** The form shows that the tests catch the listed mistakes, not every mistake. It tries each one on 20 random seeds.
 - **Pure functions only.** No network, clock or files. Code is limited to 16 KB and suites to 32 KB.
 - **Proving is slow without a GPU.** On free GitHub runners the payout split took between 35 and 56 minutes to prove, the sort took 84, and the wrap between 3 and more than 5.
 - **Losing the `.key` file means losing the code**, even though the reward has been paid.
@@ -162,12 +177,12 @@ RISC Zero 3.2.0 [fixed three bugs](https://github.com/risc0/risc0/releases/tag/v
 | [`contracts/bounty`](contracts/bounty) | The Soroban contract |
 | [`contracts/verifier`](contracts/verifier) | Nethermind's verifier with the RISC Zero 3.2.0 parameters, built by [`scripts/build-verifier.sh`](scripts/build-verifier.sh) |
 | [`app`](app) | Web app, agent and wrap service |
-| [`examples`](examples) | Two suites with solutions |
+| [`examples`](examples) | Two suites with solutions, and the [engine](examples/guided) behind the guided form |
 
 The [`guest` workflow](.github/workflows/guest.yml) rebuilds the guest in RISC Zero's Docker image and compares it with the committed binary, so the image ID in the contract can be traced to this source.
 
 ## Background
 
-The question comes from Bloody-Roar, a university capstone about a freelance bounty marketplace on Base with an escrow contract and a human arbiter. Greenlight is a new codebase, started on 1 January 2027 during Stellar Hacks: Full Orbit. It reuses no code from that project.
+The question comes from Bloody-Roar, a university capstone about a freelance bounty marketplace on Base with an escrow contract and a human arbiter. Greenlight is a new codebase, started on 1 January 2027 during Stellar Hacks: Full Orbit. It reuses no code from that project. The guided form borrows a method from its test generator, written again from scratch: derive a coverage plan from the rule, let fixed code accept or refuse it, ask the client about anything the rule does not settle, and run every test before publishing it.
 
 MIT licensed. Built with RISC Zero, Nethermind's Stellar verifier, [wasmi](https://github.com/wasmi-labs/wasmi) and the x402 packages.

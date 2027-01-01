@@ -26,6 +26,20 @@ jobs:
       - run: cargo test
         working-directory: ${{ matrix.crate }}
 
+  guided:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: examples
+      - run: cargo fmt --check
+        working-directory: examples
+      - run: cargo clippy -p guided-engine --all-targets --no-deps -- -D warnings
+        working-directory: examples
+      - run: cargo test -p guided-engine
+        working-directory: examples
+
   app:
     runs-on: ubuntu-latest
     defaults:

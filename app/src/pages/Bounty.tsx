@@ -10,8 +10,12 @@ import {
   Status,
   type BountyView,
 } from "../../lib/greenlight";
+import { readPlan } from "../../lib/guided/codec";
+import { reviewPlan } from "../../lib/guided/review";
+import type { Plan } from "../../lib/guided/types";
 import { core } from "../core";
-import { load, SOLUTIONS } from "../examples";
+import { guidedModules, load, SOLUTIONS, SUITES } from "../examples";
+import { enoughRandomCases, Evidence, Rules, SolverGuide } from "../guided";
 import { download, loadAttempt, loadClientSecret, saveAttempt } from "../store";
 import {
   Button,
@@ -37,7 +41,12 @@ export function BountyPage({ id }: { id: number }) {
       client.suite({ id }).then((tx) => tx.result ?? undefined),
       signer && client.attempt({ id, solver: signer.address }).then((tx) => tx.result ?? undefined),
     ]);
-    return { bounty, suite, attempt };
+    return {
+      bounty,
+      suite,
+      attempt,
+      agreement: suite && (await readAgreement(suite, bounty.terms.cases)),
+    };
   }, [client, id, signer]);
 
   if (error)
@@ -53,7 +62,7 @@ export function BountyPage({ id }: { id: number }) {
       </div>
     );
 
-  const { bounty, suite, attempt } = data;
+  const { bounty, suite, attempt, agreement } = data;
   const { terms, status } = bounty;
   const expired = isExpired(terms.deadline);
   return (
@@ -73,10 +82,12 @@ export function BountyPage({ id }: { id: number }) {
       </div>
       <div className="columns">
         <div className="stack">
+          {agreement && <Agreement bounty={bounty} agreement={agreement} />}
           {status === Status.Open && !expired && suite && (
             <Solve
               bounty={bounty}
               suite={suite}
+              guided={!!agreement?.plan}
               seed={attempt?.seed}
               commitment={attempt?.commitment}
               onChange={reload}
@@ -91,6 +102,86 @@ export function BountyPage({ id }: { id: number }) {
         <Terms bounty={bounty} suite={suite} />
       </div>
     </>
+  );
+}
+
+interface AgreementView {
+  plan?: Plan;
+  problems: string[];
+  /** One of the two suites in `examples/`, recognised byte for byte. */
+  known?: (typeof SUITES)[number];
+}
+
+/** Reads the rules from the suite that Stellar stores, never from what the client says. */
+async function readAgreement(suite: Buffer, cases: number): Promise<AgreementView> {
+  const [{ suite: template }, ...known] = await Promise.all([
+    guidedModules(),
+    ...SUITES.map(async (example) => ({ example, module: await load(example.url) })),
+  ]);
+  const plan = readPlan(template, new Uint8Array(suite)) ?? undefined;
+  const problems = plan ? reviewPlan(plan).map((problem) => problem.text) : [];
+  if (plan && !enoughRandomCases(plan, cases))
+    problems.push("Too few test cases are random, so the answers could be prepared in advance.");
+  return {
+    plan,
+    problems,
+    known: known.find(({ module }) => Buffer.compare(suite, Buffer.from(module)) === 0)?.example,
+  };
+}
+
+function Agreement({ bounty, agreement }: { bounty: BountyView; agreement: AgreementView }) {
+  const { plan, problems, known } = agreement;
+  const { terms, id } = bounty;
+  if (!plan) {
+    return (
+      <section className="panel stack">
+        <h2>What the code must do</h2>
+        <p>
+          {known
+            ? known.about
+            : "This bounty uses a test module of its own, so the rules cannot be shown in words here. Ask the client for its source before you start work."}
+        </p>
+        {known && (
+          <p className="hint">
+            The stored tests are the same bytes as{" "}
+            <a href="https://github.com/trongkhoidev/greenlight/tree/main/examples">
+              our {known.name.toLowerCase()} example
+            </a>
+            , where the input format is described.
+          </p>
+        )}
+      </section>
+    );
+  }
+  return (
+    <section className="panel stack">
+      <h2>What the code must do</h2>
+      <Rules plan={plan} />
+      {plan.about && (
+        <div>
+          <h3>In the client’s words</h3>
+          <p className="quote">{plan.about}</p>
+          <p className="hint">Only the rules above are tested. This text is not.</p>
+        </div>
+      )}
+      <Notice tone={problems.length ? "bad" : "good"}>
+        {problems.length
+          ? `Be careful with this bounty. ${problems.join(" ")}`
+          : "These rules were read from the tests stored on Stellar. The program around them is the published Greenlight one, byte for byte, so they are what decides the payment."}
+      </Notice>
+      <details className="more">
+        <summary>Input and answer format, for developers</summary>
+        <div className="stack">
+          <SolverGuide plan={plan} id={id} />
+        </div>
+      </details>
+      <details className="more">
+        <summary>See what these tests catch</summary>
+        <div className="stack">
+          <Evidence plan={plan} cases={terms.cases} fuel={terms.fuel_per_case} />
+        </div>
+      </details>
+    </section>
   );
 }
 
@@ -123,7 +214,9 @@ function Terms({ bounty, suite }: { bounty: BountyView; suite?: Buffer }) {
         </dd>
         <dt>Test cases</dt>
         <dd>{terms.cases}</dd>
-        <dt>Fuel per case</dt>
+        <dt>
+          Work limit per case <span className="hint">(fuel)</span>
+        </dt>
         <dd>{terms.fuel_per_case.toLocaleString("en")}</dd>
         <dt>Suite hash</dt>
         <dd className="mono break">{hex(suite_hash)}</dd>
@@ -140,12 +233,14 @@ function Terms({ bounty, suite }: { bounty: BountyView; suite?: Buffer }) {
 function Solve({
   bounty,
   suite,
+  guided,
   seed,
   commitment,
   onChange,
 }: {
   bounty: BountyView;
   suite: Buffer;
+  guided: boolean;
   seed?: Buffer;
   commitment?: Buffer;
   onChange: () => void;
@@ -230,25 +325,32 @@ function Solve({
   };
 
   return (
-    <ol className="flow">
+    <ol className="flow" aria-label="Solve this bounty">
       <li className="panel stack">
         <h2>Check your code</h2>
-        <p className="muted">Runs in this tab on a random seed. Nothing is uploaded.</p>
-        <ModulePicker label="Solution" examples={SOLUTIONS} value={picked} onPick={pick} />
+        <p className="muted">Runs in this tab on new random cases. Nothing is uploaded.</p>
+        <ModulePicker
+          label="Your compiled solution"
+          examples={guided ? [] : SOLUTIONS}
+          value={picked}
+          onPick={pick}
+        />
         {fuel !== undefined && (
           <>
             <Cases total={terms.cases} passed={terms.cases} />
             <Notice tone="good">
-              All {terms.cases} cases pass, using at most {fuel.toLocaleString("en")} fuel per case.
+              All {terms.cases} cases pass, using at most {fuel.toLocaleString("en")} units of work
+              (fuel) per case.
             </Notice>
           </>
         )}
         {dryRun.error && <Notice tone="bad">{dryRun.error}.</Notice>}
       </li>
       <li className="panel stack">
-        <h2>Commit and get your seed</h2>
+        <h2>Lock in your code</h2>
         <p className="muted">
-          Publishes a hash of your code. The contract answers with the seed your proof must use.
+          Publishes a fingerprint of your code, not the code. The contract then draws a random
+          number, the seed, that decides your test cases.
         </p>
         {seed && <p className="seed mono break">seed {hex(seed)}</p>}
         <div className="row">
@@ -274,8 +376,8 @@ function Solve({
       <li className="panel stack">
         <h2>Prove it on your machine</h2>
         <p className="muted">
-          Proving keeps your code local. The last command needs x86-64 Linux with Docker. On other
-          machines,{" "}
+          The proof shows that your code passes without showing your code, which never leaves your
+          machine. The last command needs x86-64 Linux with Docker. On other machines,{" "}
           <a href="https://github.com/trongkhoidev/greenlight#the-wrap-service">
             pay a wrap service over x402
           </a>
