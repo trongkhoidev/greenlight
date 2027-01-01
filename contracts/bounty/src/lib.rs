@@ -17,6 +17,8 @@ use soroban_sdk::{
 };
 
 #[cfg(test)]
+mod real_proof;
+#[cfg(test)]
 mod test;
 
 /// RISC Zero verifier, `NethermindEth/stellar-risc0-verifier`. It fails on a bad proof.
