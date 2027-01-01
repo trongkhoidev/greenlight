@@ -126,7 +126,7 @@ Everything below is on Stellar testnet.
 | Bounty | [`CBYLHAIYPCWATW6ARUZ2MG6IAFH6JPXGCJURO2S2TD7QQ36Y6JJMOCTA`](https://stellar.expert/explorer/testnet/contract/CBYLHAIYPCWATW6ARUZ2MG6IAFH6JPXGCJURO2S2TD7QQ36Y6JJMOCTA) |
 | RISC Zero verifier | [`CACULKH6WEWEOAVHPWP3VFEHCMXSXSKHGGP62JY6ZX6H2SOVZFBU5Q3K`](https://stellar.expert/explorer/testnet/contract/CACULKH6WEWEOAVHPWP3VFEHCMXSXSKHGGP62JY6ZX6H2SOVZFBU5Q3K) |
 
-Two bounties went through the whole flow with real proofs. Bounty 0, the payout split:
+Three bounties went through the whole flow with real proofs. Bounty 0, the payout split:
 
 | Step | Transaction |
 | --- | --- |
@@ -139,7 +139,9 @@ The proof was made in [one workflow run](https://github.com/trongkhoidev/greenli
 
 Bounty 1, sorting inside a fuel limit, went from commit to claim in [a single run](https://github.com/trongkhoidev/greenlight/actions/runs/53091220980): [commit](https://stellar.expert/explorer/testnet/tx/982ec48195eed23f712f2332a1d766566ae0c98d758ff68a02b1f4308df06c66), [x402 payment](https://stellar.expert/explorer/testnet/tx/211051b5417b8305ceb98dd0167a167b754f592b79ce0cc56fa94e55790d3046), [claim of 40 XLM](https://stellar.expert/explorer/testnet/tx/70026475b41b5dd4d4e5ccca5235357045cc747d77a478c93f62a4fd9d567a53).
 
-We played both sides of both bounties, with our own example suites and solutions.
+Bounty 10, a delivery fee, was written in the guided form with no code from the client: [lock 30 XLM](https://stellar.expert/explorer/testnet/tx/9278eefef3f13362fdff61eac3767c9888a71bb71a08c82d681690f014c710d7), [commit](https://stellar.expert/explorer/testnet/tx/4f677cf954fb7f6ceeacba9a230ea262d9f09318b68f28b5f8305e2d9669e3cd), [x402 payment](https://stellar.expert/explorer/testnet/tx/cf88441724b08a4e71881e1613f274c0893fe930ef5be559b9dde01ed5f93e65), [claim](https://stellar.expert/explorer/testnet/tx/fd4606f62e39d47a15a30ec0b04bd8d868d7c9ecf0344a3e923ff6c2371d18ef), in [one run](https://github.com/trongkhoidev/greenlight/actions/runs/53137032586). The solution is [hand-written](examples/delivery-fee/solution), not the reference module. The client's key opened the delivery to the same bytes as `examples/wasm/delivery_fee_solution.wasm`.
+
+We played both sides of all three bounties, with our own example suites and solutions.
 
 ## What makes it hard to cheat
 
@@ -164,7 +166,7 @@ RISC Zero 3.2.0 [fixed three bugs](https://github.com/risc0/risc0/releases/tag/v
 - **The first valid claim wins.** Other developers who were proving at the same time get nothing.
 - **Guided evidence is a sample.** The form shows that the tests catch the listed mistakes, not every mistake. It tries each one on 20 random seeds.
 - **Pure functions only.** No network, clock or files. Code is limited to 16 KB and suites to 32 KB.
-- **Proving is slow without a GPU.** On free GitHub runners the payout split took between 35 and 56 minutes to prove, the sort took 84, and the wrap between 3 and more than 5.
+- **Proving is slow without a GPU.** On free GitHub runners the payout split took between 35 and 56 minutes to prove, the delivery fee took 67, the sort took 84, and the wrap between 3 and more than 5.
 - **Losing the `.key` file means losing the code**, even though the reward has been paid.
 - There is no public wrap service yet. You run it yourself, or use the workflow.
 
