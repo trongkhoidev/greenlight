@@ -4,9 +4,10 @@
 
 use core::ptr::addr_of_mut;
 
-pub const CAPACITY: usize = 128 * 1024;
+pub const CAPACITY: usize = 16 * 1024;
 
 #[repr(align(8))]
+#[allow(dead_code)]
 struct Aligned([u8; CAPACITY]);
 
 static mut BUFFER: Aligned = Aligned([0; CAPACITY]);
