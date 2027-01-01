@@ -179,7 +179,7 @@ test("every mistake in the form is named where it is", () => {
       "number.otherwise",
       /too large to be exact/,
     ],
-    [fee, rule(">=", "200000"), "number.rules.0", /No input reaches this rule/],
+    [fee, rule(">=", "200000"), "number.rules.0", /found no input for this rule/],
     [fee, rule(">=", "0", "weight"), "number.otherwise", /already cover every input/],
     [
       fee,
@@ -587,4 +587,94 @@ test("rounding has special cases that tell every other way to round apart", () =
         `${round} against ${other}`,
       );
   }
+});
+
+test("limits that move with the inputs still get a case exactly on them", async () => {
+  const field = (name: string, kind: "number" | "list", max: string, maxItems = "20") => ({
+    name,
+    kind,
+    min: "0",
+    max,
+    minItems: "1",
+    maxItems,
+  });
+  const keepers = (fields: Draft["fields"], keep: Draft["list"]["keep"]): Draft => ({
+    ...EXAMPLES[2].draft,
+    fields,
+    list: { from: "a", keep, change: "", unique: false, order: "given", first: "" },
+  });
+  const a = field("a", "list", "1000000");
+  const drafts = [
+    keepers([a], [{ op: ">=", than: "largest(a) / 2" }]),
+    keepers([a, field("x", "number", "1000")], [{ op: "<=", than: "smallest(a) + x" }]),
+    keepers(
+      [a, field("x", "number", "1000000"), field("y", "number", "1000000")],
+      [
+        { op: ">=", than: "x" },
+        { op: "<=", than: "y" },
+      ],
+    ),
+  ];
+  for (const draft of drafts) {
+    const { plan, problems } = buildPlan(draft);
+    assert.ok(plan, JSON.stringify(problems));
+    const { recommended } = countCases(plan);
+    const checks: Check[] = [];
+    for await (const check of runEvidence({
+      runSuite,
+      suite: wasm("guided_suite"),
+      solution: wasm("guided_solution"),
+      plan,
+      cases: recommended,
+      fuel: 1_000_000n,
+      random: bytes,
+    }))
+      checks.push(check);
+    for (const { label, right, caught, runs } of checks)
+      assert.equal(caught, right ? 0 : runs, `${draft.list.keep[0].than}: ${label}`);
+  }
+});
+
+test("many rules do not push out empty lists, and halves are tried", () => {
+  const list = { kind: "list" as const, min: "0", max: "1000", minItems: "0", maxItems: "100" };
+  const number = { ...list, kind: "number" as const };
+  const crowded = buildPlan({
+    ...EXAMPLES[0].draft,
+    fields: [
+      { ...number, name: "x", max: "10000" },
+      { ...number, name: "y", max: "100" },
+      { ...list, name: "a" },
+    ],
+    number: {
+      rules: [1, 2, 3, 4, 5, 6].map((k) => ({
+        when: [
+          { left: "x", op: ">=" as const, right: String(7000 - k * 1000) },
+          { left: "y", op: ">=" as const, right: String(k * 10) },
+        ],
+        then: `${k} + sum(a)`,
+      })),
+      otherwise: "sum(a)",
+    },
+  }).plan!;
+  assert.ok(crowded.cases.some((one) => one.some(({ spec }) => spec.items?.max === 0)));
+  assert.ok(crowded.cases.length <= 32);
+
+  const { plan } = buildPlan({
+    ...EXAMPLES[0].draft,
+    fields: [{ ...number, name: "x", max: "1000000" }],
+    round: "nearest",
+    number: { rules: [], otherwise: "x / 1000" },
+  });
+  assert.ok(
+    plan!.cases.some(([one]) => one.spec.min === one.spec.max && one.spec.min % 1000n === 500n),
+  );
+});
+
+test("words that mislead are refused", () => {
+  const { draft } = EXAMPLES[1];
+  const off = structuredClone(draft);
+  off.number.otherwise = "unit price - 10%";
+  assert.match(buildPlan(off).problems[0].text, /multiply/);
+  assert.equal(buildPlan({ ...draft, about: "a\u202eb" }).problems[0].where, "about");
+  assert.deepEqual(buildPlan({ ...draft, about: "First line\nsecond line" }).problems, []);
 });

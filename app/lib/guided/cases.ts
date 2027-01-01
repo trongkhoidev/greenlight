@@ -2,6 +2,8 @@
 import { divides } from "./formula";
 import type { Case, Condition, Expr, Op, Plan, Round, Rule, Spec, Value } from "./types";
 
+export const MOST_CASES = 32;
+
 /** An exact fraction with a positive denominator. */
 export interface Frac {
   n: bigint;
@@ -401,15 +403,31 @@ export function explore(plan: Plan): { cases: Case[]; reached: Set<number> } {
   };
   /** Calls `visit` with points where another way to round gives another answer. */
   const roundings = (now: Round, draw: () => Frac | undefined, visit: () => void) => {
-    const open = new Set((["down", "up", "nearest"] as const).filter((other) => other !== now));
-    for (let i = 0; open.size && i < 1000; i++) {
+    const ways: ((a: Frac) => bigint)[] = (["down", "up", "nearest"] as const)
+      .filter((other) => other !== now)
+      .map((other) => (a) => roundTo(a, other));
+    const open = new Set(ways);
+    for (let i = 0; open.size && i < 3000; i++) {
       const exact = draw();
       if (!exact) continue;
-      const wrong = [...open].filter((other) => roundTo(exact, other) !== roundTo(exact, now));
-      // The first point should tell both other ways apart, if the formula has such a point.
-      if (!wrong.length || (i < 500 && wrong.length < open.size)) continue;
-      wrong.forEach((other) => open.delete(other));
+      const wrong = [...open].filter((way) => way(exact) !== roundTo(exact, now));
+      // One point should tell several ways apart, if the formula has such a point.
+      if (!wrong.length || (i < 300 && wrong.length < Math.min(2, open.size))) continue;
+      wrong.forEach((way) => open.delete(way));
       visit();
+    }
+  };
+  /** A value where the result is exactly half way, for formulas that grow evenly in x. */
+  const half = (at: (x: bigint) => Frac, low: bigint, high: bigint) => {
+    if (low >= high) return;
+    const from = rng(low, high - 1n);
+    const a = at(from);
+    const b = at(from + 1n);
+    if (a.d !== b.d) return;
+    for (let x = from, n = a.n; x <= high && x < from + 5000n; x++, n += b.n - a.n) {
+      if ((2n * n - a.d) % (2n * a.d)) continue;
+      const exact = at(x);
+      return (2n * exact.n - exact.d) % (2n * exact.d) ? undefined : x;
     }
   };
   const neighbours = (f: number): [bigint, bigint] => {
@@ -453,19 +471,31 @@ export function explore(plan: Plan): { cases: Case[]; reached: Set<number> } {
         return decide(rules, point) === k ? value(then, point) : undefined;
       };
       roundings(answer.round, draw, () => add(fix(point, needed)));
+      if (answer.round !== "nearest") continue;
+      const numbers = [...fieldsOf([then])].filter((f) => !full[f].items);
+      for (let i = 0; numbers.length && i < 20; i++) {
+        const f = numbers[i % numbers.length];
+        const base = sample(box, true);
+        const at = (x: bigint) => base.map((v, g) => (g === f ? x : v));
+        const x = half((x) => value(then, at(x)), box[f].min, box[f].max);
+        if (x === undefined || decide(rules, at(x)) !== k) continue;
+        add(fix(at(x), needed));
+        break;
+      }
     }
     // Only a rule that no search reached costs random samples.
     for (let i = 0; i < 3000 && reached.size <= rules.length; i++)
       reached.add(decide(rules, sample(full)));
+    const rule = cases.splice(0);
+    const lists = (pick: (f: number) => Spec[] | undefined) =>
+      full.map((spec, f) => (spec.items && pick(f)?.[f]) || spec);
     add(edge(false));
     add(edge(true));
-    plan.fields.forEach(({ items }, f) => {
-      if (!items) return;
-      add(list(full, f, items.min, items.min));
-      add(list(full, f, 1, 1));
-      add(list(full, f, items.max, items.max));
-      if (items.max >= 2) add(list(full, f, ...several(f), neighbours(f)));
-    });
+    add(lists((f) => list(full, f, 1, 1)));
+    add(lists((f) => list(full, f, full[f].items!.max, full[f].items!.max)));
+    add(lists((f) => list(full, f, ...several(f, 2), neighbours(f))));
+    // Smallest, largest, single and repeated inputs are kept when many rules fill the list.
+    cases.unshift(...rule.slice(0, MOST_CASES - cases.length));
   } else if (answer.kind === "list") {
     const f = answer.from;
     const { min, max, items } = plan.fields[f];
@@ -490,16 +520,47 @@ export function explore(plan: Plan): { cases: Case[]; reached: Set<number> } {
         return { at, box: fix(point, fields) };
       }
     };
+    const others = fieldsOf(answer.keep.map((keep) => keep.than));
+    others.delete(f);
     for (const keep of answer.keep) {
-      const found = pinned(keep.than, (v) => floor(v) + 1n >= min && ceil(v) - 1n <= max);
+      // Whether an item sits exactly at this limit and the other filters let it through.
+      const ties = (item: bigint, point: Point) =>
+        answer.keep.every((k) => {
+          const d = compare(whole(item), value(k.than, point));
+          return k === keep ? d === 0n : test(k.op, d);
+        });
+      if (fieldsOf([keep.than]).has(f)) {
+        // The limit moves with the list, so look for a narrow range that often holds a tie.
+        let best = 0;
+        let box: Spec[] | undefined;
+        for (let i = 0; i < 300 && best < 20; i++) {
+          const low = pick(min, max);
+          const high = smaller(max, low + rng(0n, 4n));
+          const tried = list(fix(sample(full, true), others), f, ...several(f), [low, high])!;
+          let hits = 0;
+          for (let n = 0; n < 20; n++) {
+            const count = rng(BigInt(tried[f].items!.min), BigInt(tried[f].items!.max));
+            const items = Array.from({ length: Number(count) }, () => rng(low, high));
+            const point = sample(tried).map((v, g) => (g === f ? aggregate(items) : v));
+            if (items.some((item) => ties(item, point))) hits++;
+          }
+          if (hits > best) [best, box] = [hits, tried];
+        }
+        add(box);
+        continue;
+      }
+      let found: { limit: bigint; box: Spec[] } | undefined;
+      for (let i = 0; !found && i < 1000; i++) {
+        const point = sample(full, true);
+        const limit = floor(value(keep.than, point));
+        if (limit >= min && limit <= max && ties(limit, point))
+          found = { limit, box: fix(point, others) };
+      }
       if (!found) continue;
-      const low = larger(min, floor(found.at) - 1n);
-      const high = smaller(max, ceil(found.at) + 1n);
+      const { limit, box } = found;
       // Only items at the limit: nothing else tells "at least" from "more than" every time.
-      const limit = floor(found.at);
-      if (found.at.n % found.at.d === 0n && limit >= min && limit <= max)
-        add(list(found.box, f, ...several(f), [limit, limit]));
-      add(list(found.box, f, ...several(f), [low, high]));
+      add(list(box, f, ...several(f), [limit, limit]));
+      add(list(box, f, ...several(f), [larger(min, limit - 1n), smaller(max, limit + 1n)]));
     }
     const change = answer.change;
     const needed = fieldsOf([...(change ? [change.to] : []), ...answer.keep.map((k) => k.than)]);
@@ -517,6 +578,15 @@ export function explore(plan: Plan): { cases: Case[]; reached: Set<number> } {
       roundings(change.round, draw, () =>
         add(list(fix(point, needed), f, ...several(f), [item, item])),
       );
+      for (let i = 0; change.round === "nearest" && i < 20; i++) {
+        const point = sample(full, true);
+        const x = half((x) => value(change.to, point, x), one[f].min, one[f].max);
+        if (x === undefined) continue;
+        if (!answer.keep.every((k) => test(k.op, compare(whole(x), value(k.than, point)))))
+          continue;
+        add(list(fix(point, needed), f, ...several(f), [x, x]));
+        break;
+      }
     }
     if (answer.first) {
       const inside = (v: Frac) => floor(v) > BigInt(items!.min) && floor(v) < BigInt(items!.max);
@@ -549,7 +619,7 @@ export function explore(plan: Plan): { cases: Case[]; reached: Set<number> } {
     give(total.max, list(full, w, items!.max, items!.max));
     add(list(full, w, 1, 1));
   }
-  return { cases: cases.slice(0, 24), reached };
+  return { cases: cases.slice(0, MOST_CASES), reached };
 }
 
 export const planCases = (plan: Plan): Case[] => explore(plan).cases;

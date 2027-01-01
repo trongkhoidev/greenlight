@@ -129,8 +129,15 @@ function Choices<T extends string>({
 
 /** Renames an input inside every formula that uses it. */
 function rename(draft: Draft, from: string, to: string) {
-  const pattern = new RegExp(`(?<![\\w])${from.trim().replace(/ +/g, " +")}(?![\\w])`, "gi");
-  const swap = (text: string) => text.replace(pattern, to);
+  // All names, longest first, so that renaming "fee" leaves "late fee" alone.
+  const names = [from, ...draft.fields.map((field) => field.name.trim())]
+    .filter((name) => /^[a-z][a-z0-9 ]*$/i.test(name))
+    .sort((a, b) => b.length - a.length)
+    .map((name) => name.replace(/ +/g, " +"));
+  const pattern = new RegExp(`\\b(?:${names.join("|")})\\b`, "gi");
+  const plain = (text: string) => text.replace(/ +/g, " ").toLowerCase();
+  const swap = (text: string) =>
+    text.replace(pattern, (found) => (plain(found) === plain(from) ? to : found));
   for (const rule of draft.number.rules) {
     rule.then = swap(rule.then);
     for (const condition of rule.when) {
@@ -160,6 +167,7 @@ function Describe({ draft, edit, problem }: PartProps) {
           <textarea
             {...props}
             rows={3}
+            maxLength={LIMITS.about}
             value={draft.about}
             onChange={(event) => edit((next) => void (next.about = event.target.value))}
           />
@@ -760,9 +768,8 @@ function CheckTests({
           </>
         )}
         <Notice>
-          This shows that the tests catch these mistakes. It does not show that they catch every
-          mistake. Of {cases} test cases, {cases - special} use numbers that are drawn only after a
-          developer has locked in their code, so nobody can prepare the answers.
+          The list above covers these mistakes only, not every mistake. Of {cases} test cases,{" "}
+          {cases - special} draw every number at random after a developer has locked in their code.
         </Notice>
       </section>
     </>
@@ -892,7 +899,7 @@ export function GuidedPost() {
             <CheckTests plan={plan} cases={Number(cases)} fuel={BigInt(fuel)} onReady={setReady} />
           )}
           {step === 2 && (
-            <details className="more" open={!casesOk || !fuelOk || undefined}>
+            <details className="more">
               <summary>Advanced</summary>
               <div className="grid2">
                 <Field

@@ -1,5 +1,15 @@
 /** Turns the form into a plan, and accepts or refuses a plan without running anything. */
-import { ceil, combine, compare, explore, floor, larger, planCases, whole } from "./cases";
+import {
+  ceil,
+  combine,
+  compare,
+  explore,
+  floor,
+  larger,
+  MOST_CASES,
+  planCases,
+  whole,
+} from "./cases";
 import type { Frac } from "./cases";
 import { encodePlan } from "./codec";
 import { divides, parseFormula, printFormula, RESERVED_WORDS } from "./formula";
@@ -18,7 +28,6 @@ export const LIMITS = {
 };
 
 const NODES = 200;
-const SPECIAL_CASES = 24;
 /** Each one reads a whole list again for every item, and the runner limits that work. */
 const TOTALS_PER_ITEM = 20;
 const EXACT = 1n << 60n;
@@ -140,10 +149,13 @@ function inspect(plan: Plan, unread = new Set<number>(), complete = true): Probl
 
   if (fields.length < 1) add("fields", "Add at least one input.");
   if (fields.length > LIMITS.fields) add("fields", `Use at most ${LIMITS.fields} inputs.`);
-  if (plan.cases.length > SPECIAL_CASES) add("cases", "There are too many special cases.");
+  if (plan.cases.length > MOST_CASES) add("cases", "There are too many special cases.");
   if (problems.length) return problems;
   if ([...plan.about].length > LIMITS.about)
     add("about", `Use at most ${LIMITS.about} characters.`);
+
+  if (/[^\P{Cc}\n\t]|\p{Bidi_Control}/u.test(plan.about))
+    add("about", "The description contains hidden characters. Type it again without them.");
 
   const names = fields.map((f) => f.name);
   names.forEach((name, i) => {
@@ -357,7 +369,7 @@ export function reviewPlan(plan: Plan): Problem[] {
       if (!reached.has(k))
         problems.push({
           where: `number.rules.${k}`,
-          text: "No input reaches this rule. An earlier rule always applies first, or its conditions can never be true.",
+          text: "The search found no input for this rule. An earlier rule may always apply first, or its conditions may never be true together. Remove it or write it in a simpler way.",
         });
     });
     if (!reached.has(answer.rules.length))

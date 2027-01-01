@@ -41,7 +41,7 @@ export async function* runEvidence(opts: {
   const suite = writePlan(opts.suite, plan);
   const reference = writePlan(opts.solution, plan);
   const checks = [
-    { label: "Follows your rules exactly", right: true, code: reference, fuel: opts.fuel },
+    { label: "Follows the rules exactly", right: true, code: reference, fuel: opts.fuel },
     ...wrongPlans(plan).map((wrong) => ({
       label: wrong.label,
       right: false,

@@ -111,7 +111,7 @@ const STEPS = [
   ],
   [
     "A developer locks in their code",
-    "They publish a fingerprint of it. Only then are the test cases drawn at random, so nobody can prepare the answers.",
+    "They publish a fingerprint of it. Only then are the test cases drawn at random, so the code has to be ready for all of them.",
   ],
   [
     "Their computer proves that it passes",

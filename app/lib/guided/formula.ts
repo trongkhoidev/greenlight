@@ -135,11 +135,20 @@ export function parseFormula(text: string, fields: FieldName[], allowItem = fals
     throw tokens[next] ? unexpected(tokens[next]) : new Error("A closing bracket is missing.");
   };
 
+  /** People write "price - 10%" and mean 90% of the price, but it would take away 0.1. */
+  const plain = (e: Expr) => {
+    if (e.kind === "/" && e.left.kind === "const" && tokens[next - 1].text === "%")
+      throw new Error(
+        "A percentage has to multiply something. To take 10% off a price, write price * 90%.",
+      );
+    return e;
+  };
   const sum = (): Expr => {
     let left = product();
     while (is("+") || is("-")) {
+      plain(left);
       const kind = tokens[next++].text as "+" | "-";
-      left = { kind, left, right: product() };
+      left = { kind, left, right: plain(product()) };
     }
     return left;
   };
@@ -247,10 +256,17 @@ export function printFormula(expr: Expr, names: string[]): string {
         return `${e.kind}(${[first, ...args].map((arg) => print(arg, 0)).join(", ")})`;
       }
       default: {
-        if (e.kind === "/" && e.left.kind === "const" && e.right.kind === "const")
-          if (e.right.value === 100n) return `${e.left.value}%`;
         const level = e.kind === "+" || e.kind === "-" ? 1 : 2;
-        const text = `${print(e.left, level)} ${e.kind} ${print(e.right, level + 1)}`;
+        const part = (of: Expr, needed: number) => {
+          const percent =
+            level === 2 &&
+            of.kind === "/" &&
+            of.left.kind === "const" &&
+            of.right.kind === "const" &&
+            of.right.value === 100n;
+          return percent ? `${print(of.left, 0)}%` : print(of, needed);
+        };
+        const text = `${part(e.left, level)} ${e.kind} ${part(e.right, level + 1)}`;
         return level < need ? `(${text})` : text;
       }
     }

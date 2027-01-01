@@ -29,9 +29,9 @@ Text, dates, decimals in the inputs and anything that needs the internet do not 
 
 The steps come from the test generator of the Bloody-Roar capstone, written again here without its code:
 
-1. **Coverage plan.** Code derives the special cases from the rule: the smallest and largest inputs, each rule in use, both sides of each limit, and empty, single, repeated and full lists.
-2. **Deterministic review.** Code accepts or refuses the plan. It refuses unknown names, a division that can hit zero, numbers too large to be exact, a rule nothing can reach, and a plan without enough random cases.
-3. **Nothing is guessed.** What does not follow from the rule is asked. A formula that divides needs a rounding choice, and the client confirms the answers at every limit.
+1. **Coverage plan.** Code derives up to 32 special cases from the rule: the smallest and largest inputs, each rule in use, both sides of each limit, results that round differently, and empty, single, repeated and full lists.
+2. **Deterministic review.** Code accepts or refuses the plan. It refuses unknown names, a division that can hit zero, numbers too large to be exact, an unused input, a rule that a search finds no input for, and a plan without enough random cases.
+3. **Nothing is guessed.** What does not follow from the rule is asked. A formula that divides needs a rounding choice, and the client has to confirm the answers of the special cases before going on.
 4. **Proven by running.** Each check is shown to work by running the finished suite, with the runner the prover uses, against wrong solutions.
 
 ## Random cases are required
@@ -40,15 +40,21 @@ A plan with only fixed examples is refused. Anybody can read the suite, so fixed
 
 ## Why a solver can trust it
 
-The bounty page reads the suite from Stellar, not from the client. It compares every byte outside the slot with the module that ships with the app, decodes the plan, reviews it again, encodes it again and requires the same bytes. Then it shows the rule in words. A module that fails any of these is shown as a custom suite.
+The bounty page reads the suite from Stellar, not from the client. It compares every byte outside the slot with the module that ships with the app, decodes the plan, reviews it again, encodes it again and requires the same bytes. Then it shows the rule in words. A module that is not exactly the published one with a readable plan is shown as a custom suite. A plan that fails the review is shown with a warning.
+
+The published `guided_suite.wasm`, with an empty slot, has the SHA-256 `1734cc2aef3ff07a54bd13375baf70138c1b62eaa70364982e3bca2e97319ad5`.
 
 ## Limits
 
 - **The rule is public.** For a number or a list, the plan says how to work out the answer, so the client pays for working code and not for a secret method. Set the reward with that in mind.
-- **The evidence covers the wrong solutions listed, and no others.** It is a sample of random seeds. A wrong solution that passes may also be one that gives the right answers.
+- **The evidence covers the listed wrong solutions and no others.** Each one runs on 20 random seeds. A solution marked as not caught may also be one that gives the right answers.
+- **Some limits have no exact case.** A limit on `sum(...)` of a list may be missed by a few, because the search only tries lists of one repeated value. The evidence then shows the wrong solution as not caught.
+- **The search can refuse a rule that very few inputs reach.** The client has to write it in a simpler way.
 - **Fixed edge values can be special-cased.** When a limit depends on several inputs, its cases fix all of them, and anybody can read them.
+- **A small range can be answered from a list.** If an input only goes from 1 to 3, a table of three answers is correct code.
 - **The client's description is not tested.** Only the rule is. The page says so.
 - **The solver delivers a WebAssembly module**, not source code.
+- **Proving costs more than for a hand-written suite.** With 16 cases the four examples took 7 to 11 million zkVM cycles in the executor. The payout split example takes 4 million and the sort example 14 million.
 - Unaudited, like the rest of Greenlight.
 
 ## Format

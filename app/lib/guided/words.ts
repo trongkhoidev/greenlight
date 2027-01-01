@@ -61,7 +61,7 @@ export function describeRules(plan: Plan): string[] {
     if (answer.unique) lines.push("Remove repeats and keep the first of each.");
     if (answer.order !== "given")
       lines.push(`Sort from ${answer.order === "up" ? "low to high" : "high to low"}.`);
-    if (first) lines.push(`Keep the first ${say(first)}.`);
+    if (first) lines.push(`Keep the first ${say(first)}${divides(first) ? ", rounded down" : ""}.`);
     return lines;
   }
 

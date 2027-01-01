@@ -729,6 +729,8 @@ fieldset.rule {
   overflow-wrap: anywhere;
 }
 .quote {
+  padding-left: 0.9rem;
+  border-left: 3px solid var(--line-strong);
   margin-block: 0.5rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
