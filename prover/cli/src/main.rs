@@ -5,7 +5,7 @@ use greenlight_core::{execute, run_suite, Hash, Job};
 use risc0_zkvm::{
     compute_image_id, default_executor, default_prover, ExecutorEnv, ProverOpts, Receipt,
 };
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -47,12 +47,14 @@ enum Command {
     ImageId,
 }
 
-/// One claimed bounty. Paths are relative to the job file.
-#[derive(Serialize, Deserialize)]
+/// Everything needed to prove one attempt. Written by the web app and the agent.
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct JobFile {
-    suite: PathBuf,
-    solution: PathBuf,
+    #[serde(with = "hex")]
+    suite: Vec<u8>,
+    #[serde(with = "hex")]
+    solution: Vec<u8>,
     #[serde(with = "hex")]
     salt: Hash,
     #[serde(with = "hex")]
@@ -87,12 +89,10 @@ struct Prepared {
 /// Runs the job natively first: a failing solution is reported in milliseconds.
 fn prepare(path: &Path) -> Result<Prepared> {
     let job: JobFile = serde_json::from_slice(&read(path)?)?;
-    let dir = path.parent().unwrap_or(Path::new("."));
-    let (spec, solution) = (read(&dir.join(&job.suite))?, read(&dir.join(&job.solution))?);
     let ephemeral_secret = random()?;
     let outcome = execute(&Job {
-        spec: &spec,
-        solution: &solution,
+        spec: &job.suite,
+        solution: &job.solution,
         salt: job.salt,
         seed: job.seed,
         client_key: job.client_key,
@@ -106,7 +106,7 @@ fn prepare(path: &Path) -> Result<Prepared> {
     let mut input = [job.salt, job.seed, job.client_key, ephemeral_secret].concat();
     let limits = [job.cases, (job.fuel_per_case >> 32) as u32, job.fuel_per_case as u32];
     limits.iter().for_each(|n| input.extend(n.to_le_bytes()));
-    for bytes in [&spec, &solution] {
+    for bytes in [&job.suite, &job.solution] {
         input.extend((bytes.len() as u32).to_le_bytes());
         input.extend(bytes);
     }

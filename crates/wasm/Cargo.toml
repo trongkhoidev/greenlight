@@ -1,0 +1,19 @@
+[package]
+name = "greenlight-wasm"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+greenlight-core = { path = "../core" }
+wasm-bindgen = "=0.2.120"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1

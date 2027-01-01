@@ -6,3 +6,5 @@ dist/
 *.key
 /work/
 test_snapshots/
+test-results/
+playwright-report/

@@ -169,11 +169,11 @@ fn a_copied_proof_is_useless_to_anyone_else() {
     // Reusing the public commitment draws a different seed.
     let commitment = t.app.attempt(&id, &t.solver).unwrap().commitment;
     t.app.commit(&id, &thief, &commitment);
-    assert!(claim().is_err());
+    assert_eq!(claim(), Err(Ok(Error::BadProof)));
     // The same proof does not fit another bounty with identical terms either.
     let twin = t.post();
     t.app.commit(&twin, &t.solver, &commitment);
-    assert!(t.app.try_claim(&twin, &t.solver, &delivery, &seal).is_err());
+    assert_eq!(t.app.try_claim(&twin, &t.solver, &delivery, &seal), Err(Ok(Error::BadProof)));
     assert_eq!(t.balances(), (0, 0, 1_000));
 }
 
@@ -184,12 +184,12 @@ fn changing_the_delivery_or_committing_again_voids_the_proof() {
     let (delivery, seal) = t.solve(id, &t.solver);
     let mut tampered = delivery.clone();
     tampered.set(40, tampered.get(40).unwrap() ^ 1);
-    assert!(t.app.try_claim(&id, &t.solver, &tampered, &seal).is_err());
+    assert_eq!(t.app.try_claim(&id, &t.solver, &tampered, &seal), Err(Ok(Error::BadProof)));
 
     let old_seed = t.app.attempt(&id, &t.solver).unwrap().seed;
     let (new_delivery, new_seal) = t.solve(id, &t.solver);
     assert_ne!(t.app.attempt(&id, &t.solver).unwrap().seed, old_seed);
-    assert!(t.app.try_claim(&id, &t.solver, &delivery, &seal).is_err());
+    assert_eq!(t.app.try_claim(&id, &t.solver, &delivery, &seal), Err(Ok(Error::BadProof)));
     t.app.claim(&id, &t.solver, &new_delivery, &new_seal);
 }
 

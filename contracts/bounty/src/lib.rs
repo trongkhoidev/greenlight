@@ -19,7 +19,7 @@ use soroban_sdk::{
 #[cfg(test)]
 mod test;
 
-/// RISC Zero verifier, `NethermindEth/stellar-risc0-verifier`. It traps on a bad proof.
+/// RISC Zero verifier, `NethermindEth/stellar-risc0-verifier`. It fails on a bad proof.
 #[contractclient(name = "VerifierClient")]
 pub trait Verifier {
     fn verify(env: Env, seal: Bytes, image_id: BytesN<32>, journal: BytesN<32>);
@@ -42,17 +42,30 @@ const INSTANCE_TTL: u32 = 120 * DAY_IN_LEDGERS;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u32)]
 pub enum Error {
+    /// This bounty does not exist.
     UnknownBounty = 1,
+    /// This bounty is already closed.
     NotOpen = 2,
+    /// The deadline has passed.
     DeadlinePassed = 3,
+    /// The deadline has not passed yet.
     DeadlineNotReached = 4,
+    /// The reward must be above zero, and the token must deliver all of it.
     BadReward = 5,
+    /// The deadline must be between 1 hour and 90 days from now.
     BadDeadline = 6,
+    /// The suite must be between 1 byte and 32 KiB.
     BadSuite = 7,
+    /// Use 1 to 256 cases and a fuel limit above zero.
     BadLimits = 8,
+    /// The title must be 1 to 100 bytes long.
     BadTitle = 9,
+    /// Commit to a solution before claiming.
     NotCommitted = 10,
+    /// The sealed solution is empty or larger than 16 KiB.
     BadDelivery = 11,
+    /// The proof does not match this bounty, commitment and seed.
+    BadProof = 12,
 }
 
 #[contracttype]
@@ -229,7 +242,9 @@ impl Greenlight {
         let config = env.storage().instance();
         let verifier: Address = config.get(&Key::Verifier).unwrap();
         let image_id: BytesN<32> = config.get(&Key::ImageId).unwrap();
-        VerifierClient::new(&env, &verifier).verify(&seal, &image_id, &journal_digest);
+        let proof =
+            VerifierClient::new(&env, &verifier).try_verify(&seal, &image_id, &journal_digest);
+        ensure(proof == Ok(Ok(())), Error::BadProof)?;
 
         bounty.status = Status::Paid;
         bounty.solver = Some(solver.clone());

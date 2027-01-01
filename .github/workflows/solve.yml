@@ -1,0 +1,62 @@
+name: solve
+
+# A complete solver on a free x86 runner: takes an open testnet bounty, commits,
+# proves, pays the wrap service over x402 and claims the reward. The wallet is
+# created for the run and holds testnet XLM only.
+on:
+  workflow_dispatch:
+    inputs:
+      bounty:
+        description: Testnet bounty ID
+        required: true
+      solution:
+        description: Path of the solution module
+        default: examples/wasm/payout_split_solution.wasm
+
+permissions:
+  contents: read
+
+jobs:
+  solve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: ./.github/actions/prover
+      - run: npm ci
+        working-directory: app
+      - name: Start the wrap service
+        working-directory: app
+        run: |
+          PAY_TO=$(node -e '
+            const { Keypair } = require("@stellar/stellar-sdk");
+            const address = Keypair.random().publicKey();
+            fetch(`https://friendbot.stellar.org/?addr=${address}`).then((r) => {
+              if (!r.ok) process.exit(1);
+              console.log(address);
+            });')
+          export PAY_TO
+          nohup npx tsx agent/wrap-server.ts > wrap.log 2>&1 &
+          for _ in $(seq 30); do curl -s localhost:4021 > /dev/null && break; sleep 1; done
+      - name: Solve the bounty
+        working-directory: app
+        env:
+          BOUNTY: ${{ inputs.bounty }}
+          SOLUTION: ${{ inputs.solution }}
+        run: npx tsx agent/cli.ts solve "$BOUNTY" "../$SOLUTION" --wrap-url http://localhost:4021
+      - if: always()
+        run: cat app/wrap.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bounty-${{ inputs.bounty }}
+          path: |
+            app/work/**/receipt.bin
+            app/work/**/delivery.bin
+            app/work/**/seal.bin
+            app/work/**/job.json
